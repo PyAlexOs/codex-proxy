@@ -4,26 +4,27 @@
 `codex_proxy/` holds the runtime code. Keep CLI entrypoints in `codex_proxy/cli.py`, HTTP server logic in `codex_proxy/server.py`, request/response mapping in `codex_proxy/translator.py`, and account or auth state in `codex_proxy/accounts.py`, `codex_proxy/auth.py`, and `codex_proxy/config.py`. Put tests in `tests/` with names like `test_server.py` and `test_auth.py`. `README.md` is the user-facing setup guide; update it when commands or behavior change.
 
 ## Build, Test, and Development Commands
-Use Python 3.11+ and the repo-local virtual environment in `.venv`.
+Use Python 3.12+ and `uv` for environment and dependency management.
 
 ```bash
-source .venv/bin/activate
-pip install -e ".[dev]"
+uv sync
 ```
-Activates the local environment and installs the package in editable mode with test and lint tools. If `.venv` does not exist yet, create it with `python -m venv .venv`.
+Creates/updates the local `.venv` and installs the package (editable) with the `dev` dependency group (test, lint, and type tools). `uv.lock` pins the resolved versions; run `uv sync --frozen` in CI to install exactly the lock.
 
 ```bash
-codex-proxy login
-codex-proxy serve -p 9000
+uv run codex-proxy login
+uv run codex-proxy serve -p 9000
 ```
 Logs into ChatGPT and starts the local proxy for manual checks.
 
 ```bash
-pytest
-pytest tests/test_server.py
-ruff check .
+uv run --frozen pytest
+uv run --frozen pytest tests/test_server.py
+uv run --frozen ruff check .
+uv run --frozen ruff format --check .
+uv run --frozen mypy src
 ```
-Run the full suite, a focused test file, or the linter before opening a PR.
+Run the full suite, a focused test file, the linter, the formatter check, and the type checker before opening a PR.
 
 ## Coding Style & Naming Conventions
 Follow the existing Python style: 4-space indentation, type hints on new or changed functions, and short module docstrings where helpful. Use `snake_case` for files, functions, and variables; keep Click command names short and action-based, such as `login`, `serve`, and `switch`. Ruff is the formatting gate here, with a 100-character line target.

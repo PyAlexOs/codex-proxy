@@ -15,25 +15,27 @@ Claude Code ──POST /v1/messages──▶ codex-proxy ──▶ chatgpt.com/b
 ## Quick Start
 
 ```bash
-# Install
-pip install -e ".[dev]"
+# Install (uv creates the venv and installs the dev group)
+uv sync
 
 # Login (opens browser for ChatGPT OAuth)
-codex-proxy login
+uv run codex-proxy login
 
 # Start proxy
-codex-proxy serve                # default: 0.0.0.0:8787
-codex-proxy serve -p 9000        # custom port
+uv run codex-proxy serve                # default: 0.0.0.0:8787
+uv run codex-proxy serve -p 9000        # custom port
 
 # List saved accounts with usage
-codex-proxy accounts
+uv run codex-proxy accounts
 
 # Switch active account by account id and show its usage
-codex-proxy switch <account-id>
+uv run codex-proxy switch <account-id>
 
 # Remove one saved account by account id
-codex-proxy accounts --remove <account-id>
+uv run codex-proxy accounts --remove <account-id>
 ```
+
+> Requires Python 3.12+ and [`uv`](https://docs.astral.sh/uv/). After `uv sync`, the `codex-proxy` entrypoint is available via `uv run codex-proxy ...` (or directly on `PATH` inside an activated `.venv`).
 
 ## Authentication
 
