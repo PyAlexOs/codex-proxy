@@ -16,6 +16,9 @@ dependencies = [
 [project.scripts]
 codex-proxy = "codex_proxy.cli:main"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/codex_proxy"]
+
 [dependency-groups]
 dev = [
     "mypy>=1.13",

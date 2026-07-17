@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-`codex_proxy/` holds the runtime code. Keep CLI entrypoints in `codex_proxy/cli.py`, HTTP server logic in `codex_proxy/server.py`, request/response mapping in `codex_proxy/translator.py`, and account or auth state in `codex_proxy/accounts.py`, `codex_proxy/auth.py`, and `codex_proxy/config.py`. Put tests in `tests/` with names like `test_server.py` and `test_auth.py`. `README.md` is the user-facing setup guide; update it when commands or behavior change.
+`src/codex_proxy/` holds the runtime code (src-layout). Keep CLI entrypoints in `src/codex_proxy/cli.py`, HTTP server logic in `src/codex_proxy/server.py`, request/response mapping in `src/codex_proxy/translator.py`, and account or auth state in `src/codex_proxy/accounts.py`, `src/codex_proxy/auth.py`, and `src/codex_proxy/config.py`. Put tests in `tests/` with names like `test_server.py` and `test_auth.py`. `README.md` is the user-facing setup guide; update it when commands or behavior change.
 
 ## Build, Test, and Development Commands
 Use Python 3.12+ and `uv` for environment and dependency management.
