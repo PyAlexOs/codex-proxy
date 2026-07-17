@@ -501,7 +501,7 @@ async def test_handle_chat_completions_retries_before_first_downstream_byte(monk
         {"upstream_session": session},
     )
 
-    monkeypatch.setattr("codex_proxy.server.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
     monkeypatch.setattr("codex_proxy.server.web.StreamResponse", _FakeStreamResponse)
 
     response = await handle_chat_completions(request)
@@ -547,7 +547,7 @@ async def test_handle_chat_completions_retries_transient_upstream_error_event(mo
         {"upstream_session": session},
     )
 
-    monkeypatch.setattr("codex_proxy.server.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
     monkeypatch.setattr("codex_proxy.server.web.StreamResponse", _FakeStreamResponse)
 
     response = await handle_chat_completions(request)
@@ -585,7 +585,7 @@ async def test_handle_responses_stream_writes_sse_error_after_upstream_reset(mon
         {"upstream_session": session},
     )
 
-    monkeypatch.setattr("codex_proxy.server.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
     monkeypatch.setattr("codex_proxy.server.web.StreamResponse", _FakeStreamResponse)
 
     response = await handle_responses(request)
@@ -625,7 +625,7 @@ async def test_handle_messages_streams_anthropic_events(monkeypatch):
         {"upstream_session": session},
     )
 
-    monkeypatch.setattr("codex_proxy.server.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
     monkeypatch.setattr("codex_proxy.server.web.StreamResponse", _FakeStreamResponse)
 
     response = await handle_messages(request)
@@ -650,7 +650,7 @@ async def test_handle_messages_nonstream_upstream_http_error_uses_anthropic_shap
         {"upstream_session": session},
     )
 
-    monkeypatch.setattr("codex_proxy.server.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
     monkeypatch.setattr("codex_proxy.server.web.json_response", _FakeJsonResponse)
 
     response = await handle_messages(request)
