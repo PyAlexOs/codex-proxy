@@ -1,9 +1,6 @@
 [run]
 source = src
 branch = True
-omit =
-    # Server entrypoint wiring — exercised only by a live serve, not by units.
-    src/codex_proxy/server/__main__.py
 
 [report]
 exclude_lines =
