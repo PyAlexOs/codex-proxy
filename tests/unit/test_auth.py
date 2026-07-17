@@ -5,6 +5,7 @@ import errno
 import json
 import time
 from threading import Event
+from typing import Self
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -164,3 +165,83 @@ def test_ensure_credentials_expired_without_refresh_raises(monkeypatch) -> None:
     monkeypatch.setattr(auth, "load_credentials", lambda path: {"expires_at": time.time() - 10})
     with pytest.raises(RuntimeError, match="no refresh token"):
         asyncio.run(auth.ensure_credentials())
+
+
+def test_extract_account_id_missing_raises() -> None:
+    payload = json.dumps({"https://api.openai.com/auth": {}}).encode("utf-8")
+    encoded = auth.base64.urlsafe_b64encode(payload).rstrip(b"=").decode("ascii")
+    with pytest.raises(ValueError, match="chatgpt_account_id"):
+        auth.extract_account_id(f"header.{encoded}.signature")
+
+
+def test_open_browser_uses_xdg_open(monkeypatch) -> None:
+    calls: list[tuple] = []
+    monkeypatch.setattr(auth.subprocess, "Popen", lambda *a, **k: calls.append(a))
+    auth._open_browser("http://example/auth")
+    assert calls
+
+
+def test_open_browser_falls_back_to_webbrowser(monkeypatch) -> None:
+    import webbrowser
+
+    def raise_not_found(*a, **k):
+        raise FileNotFoundError
+
+    opened: list[str] = []
+    monkeypatch.setattr(auth.subprocess, "Popen", raise_not_found)
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+    auth._open_browser("http://example/auth")
+    assert opened == ["http://example/auth"]
+
+
+class _FakeAiohttpResponse:
+    def __init__(self, status: int, data: dict) -> None:
+        self.status = status
+        self._data = data
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc: object) -> bool:
+        return False
+
+    async def json(self) -> dict:
+        return self._data
+
+    async def text(self) -> str:
+        return "bad request"
+
+
+class _FakeAiohttpSession:
+    def __init__(self, response: _FakeAiohttpResponse) -> None:
+        self._response = response
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc: object) -> bool:
+        return False
+
+    def post(self, url: str, data: dict | None = None, proxy: str | None = None):
+        return self._response
+
+
+def test_exchange_code_returns_tokens(monkeypatch) -> None:
+    response = _FakeAiohttpResponse(200, {"access_token": "tok"})
+    monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: _FakeAiohttpSession(response))
+    result = asyncio.run(auth._exchange_code("code", "verifier"))
+    assert result == {"access_token": "tok"}
+
+
+def test_exchange_code_raises_on_error(monkeypatch) -> None:
+    response = _FakeAiohttpResponse(400, {})
+    monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: _FakeAiohttpSession(response))
+    with pytest.raises(RuntimeError, match="Token exchange failed"):
+        asyncio.run(auth._exchange_code("code", "verifier"))
+
+
+def test_refresh_token_returns_tokens(monkeypatch) -> None:
+    response = _FakeAiohttpResponse(200, {"access_token": "new"})
+    monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: _FakeAiohttpSession(response))
+    result = asyncio.run(auth._refresh_token("refresh"))
+    assert result == {"access_token": "new"}
