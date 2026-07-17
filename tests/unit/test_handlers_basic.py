@@ -23,7 +23,15 @@ def test_health_returns_ok() -> None:
     assert resp.status == 200
 
 
-def test_models_lists_codex_models() -> None:
+def test_models_falls_back_to_static_without_login(monkeypatch) -> None:
+    from codex_proxy.server import _handlers
+
+    _handlers._models_cache.clear()
+
+    async def fake_ensure() -> dict:
+        raise RuntimeError("not logged in")
+
+    monkeypatch.setattr(_handlers, "ensure_credentials", fake_ensure)
     resp = asyncio.run(handle_models(None))
     assert resp.status == 200
 

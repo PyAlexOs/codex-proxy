@@ -121,14 +121,20 @@ curl http://localhost:8787/v1/chat/completions \
 
 ### Available Models
 
-- `gpt-5.1`
-- `gpt-5.1-codex-max`
-- `gpt-5.1-codex-mini`
-- `gpt-5.2`
-- `gpt-5.2-codex`
-- `gpt-5.3-codex`
-- `gpt-5.3-codex-spark`
+`GET /v1/models` returns the live list fetched from the ChatGPT backend (cached
+for 6 hours). If the proxy is not logged in or the backend is unreachable, it
+falls back to the static snapshot in `codex_proxy/config.py` (`CODEX_MODELS`):
+
+- `gpt-5.6-sol`
+- `gpt-5.6-terra`
+- `gpt-5.6-luna`
+- `gpt-5.5`
 - `gpt-5.4`
+- `gpt-5.4-mini`
+- `codex-auto-review`
+
+The list is display-only, not a whitelist — you can request any model id and it
+is forwarded upstream (after name normalization).
 
 ### Endpoints
 

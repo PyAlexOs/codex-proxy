@@ -2,12 +2,19 @@
 
 import json
 import logging
-from typing import Any
+from typing import Any, Final
 
 from aiohttp import web
 
+from codex_proxy._cache import AsyncTTLCache
 from codex_proxy.auth import ensure_credentials
-from codex_proxy.config import CODEX_MODELS, RESPONSES_ENDPOINT
+from codex_proxy.config import (
+    CODEX_MODELS,
+    CODEX_MODELS_CLIENT_VERSION,
+    MODELS_ENDPOINT,
+    RESPONSES_ENDPOINT,
+)
+from codex_proxy.models import parse_models_payload
 from codex_proxy.server._constants import (
     _ERROR_DETAIL_LIMIT,
     _ERROR_TEXT_LOG_LIMIT,
@@ -51,13 +58,45 @@ async def handle_health(request: web.Request) -> web.Response:
     return web.json_response({"status": "ok"})
 
 
+# Live model list is fetched from the codex backend and cached: 6h on success
+# (models change rarely), 5min on failure (recover soon without spamming upstream).
+_MODELS_CACHE_TTL_SECONDS: Final = 6 * 60 * 60
+_MODELS_ERROR_TTL_SECONDS: Final = 5 * 60
+_models_cache: Final[AsyncTTLCache[list[dict[str, Any]]]] = AsyncTTLCache(
+    ttl=_MODELS_CACHE_TTL_SECONDS,
+    error_ttl=_MODELS_ERROR_TTL_SECONDS,
+    fallback=CODEX_MODELS,
+)
+
+
 async def handle_models(request: web.Request) -> web.Response:
-    return web.json_response(
-        {
-            "object": "list",
-            "data": CODEX_MODELS,
-        }
-    )
+    data = await _get_models(request)
+    return web.json_response({"object": "list", "data": data})
+
+
+async def _get_models(request: web.Request) -> list[dict[str, Any]]:
+    """Return the cached model list, refreshing from upstream when it has expired."""
+    return await _models_cache.get(lambda: _fetch_live_models(request))
+
+
+async def _fetch_live_models(request: web.Request) -> list[dict[str, Any]] | None:
+    """Fetch the live codex model list; return None to fall back to the static list."""
+    try:
+        credentials = await ensure_credentials()
+    except RuntimeError:
+        return None
+
+    try:
+        session = request.app["upstream_session"]
+        headers = _build_upstream_headers(credentials, accept="application/json")
+        url = f"{MODELS_ENDPOINT}?client_version={CODEX_MODELS_CLIENT_VERSION}"
+        upstream = await session.get(url, headers=headers, timeout=_UPSTREAM_TIMEOUT_SECONDS)
+        if upstream.status_code != 200:
+            return None
+        return parse_models_payload(upstream.json())
+    except Exception:
+        log.warning("Live models fetch failed; using static list", exc_info=True)
+        return None
 
 
 async def handle_chat_completions(request: web.Request) -> web.StreamResponse | web.Response:
@@ -67,21 +106,17 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse | 
     except json.JSONDecodeError:
         return web.json_response({"error": "Invalid JSON"}, status=400)
 
-    # Get credentials (auto-refresh if expired)
     try:
         credentials = await ensure_credentials()
     except RuntimeError as e:
         return web.json_response({"error": str(e)}, status=401)
 
-    # Translate request
     client_stream = bool(body.get("stream"))
     model = body.get("model", "gpt-5.1")
     responses_body = chat_to_responses(body)
 
-    # Build headers for ChatGPT backend
     headers = _build_upstream_headers(credentials, accept="text/event-stream")
 
-    # Forward to ChatGPT backend
     translator = ResponseStreamTranslator(model)
     response = _make_stream_response() if client_stream else None
 
