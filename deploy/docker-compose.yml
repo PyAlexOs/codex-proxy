@@ -1,0 +1,30 @@
+# Run the proxy in a container:
+#   docker compose -f deploy/docker-compose.yml up --build
+#
+# Log in ON THE HOST first (`uv run codex-proxy login`) so ~/.codex-proxy exists;
+# it is mounted into the container and reused, and token auto-refresh writes back.
+
+services:
+  codex-proxy:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: codex-proxy
+    ports:
+      - "${PORT:-8787}:8787"
+    environment:
+      # Set to require an API key from downstream clients (empty = no auth).
+      CODEX_PROXY_API_KEY: "${CODEX_PROXY_API_KEY:-}"
+      # Upstream proxy for restricted regions (used for auth + API + usage).
+      HTTPS_PROXY: "${HTTPS_PROXY:-}"
+    volumes:
+      # Host OAuth credentials, mounted read-write so refresh can persist.
+      # The container runs as uid 1000; the host files must be writable by it.
+      - "${CODEX_PROXY_HOME:-${HOME}/.codex-proxy}:/home/appuser/.codex-proxy"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8787/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

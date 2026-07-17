@@ -37,6 +37,33 @@ uv run codex-proxy accounts --remove <account-id>
 
 > Requires Python 3.12+ and [`uv`](https://docs.astral.sh/uv/). After `uv sync`, the `codex-proxy` entrypoint is available via `uv run codex-proxy ...` (or directly on `PATH` inside an activated `.venv`).
 
+## Docker
+
+Deploy files live in `deploy/`.
+
+```bash
+# 1. Log in ON THE HOST first — OAuth needs a browser + localhost callback.
+uv run codex-proxy login
+
+# 2. Build and start the container (mounts ~/.codex-proxy for the tokens).
+docker compose -f deploy/docker-compose.yml up --build
+```
+
+The proxy then listens on `http://localhost:8787`; point clients at it as usual.
+
+Plain `docker` without compose:
+
+```bash
+docker build -f deploy/Dockerfile -t codex-proxy .
+docker run --rm -p 8787:8787 -v ~/.codex-proxy:/home/appuser/.codex-proxy codex-proxy
+```
+
+Notes:
+
+- **Login stays on the host.** OAuth PKCE opens a browser and needs the `localhost:1455` callback, which a headless container cannot do. The container reuses the host's `~/.codex-proxy` tokens (mounted read-write, so auto-refresh persists).
+- **File ownership.** The container runs as uid 1000; `~/.codex-proxy` must be writable by it (true when your host user is uid 1000, the common default). Override the source with `CODEX_PROXY_HOME=/path`.
+- **Env knobs:** `PORT` (host port, default 8787), `CODEX_PROXY_API_KEY` (require client auth), `HTTPS_PROXY` (upstream proxy).
+
 ## Authentication
 
 ### Downstream (clients → proxy)
