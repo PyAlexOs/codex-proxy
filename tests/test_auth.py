@@ -7,7 +7,7 @@ from threading import Event
 from urllib.parse import parse_qs, urlparse
 
 import pytest
-from click.testing import CliRunner
+from typer.testing import CliRunner
 
 from codex_proxy import auth, cli
 
@@ -86,7 +86,7 @@ def test_cli_login_shows_clean_error_without_traceback(monkeypatch):
 
     monkeypatch.setattr("codex_proxy.auth.login", fake_login)
 
-    result = CliRunner().invoke(cli.main, ["login"])
+    result = CliRunner().invoke(cli.app, ["login"])
 
     assert result.exit_code == 1
     assert "OAuth callback port 1455 is already in use." in result.output
