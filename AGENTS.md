@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-`src/codex_proxy/` holds the runtime code (src-layout). Keep CLI entrypoints in `src/codex_proxy/cli.py`, HTTP server logic in `src/codex_proxy/server.py`, request/response mapping in `src/codex_proxy/translator.py`, and account or auth state in `src/codex_proxy/accounts.py`, `src/codex_proxy/auth.py`, and `src/codex_proxy/config.py`. Put tests in `tests/` with names like `test_server.py` and `test_auth.py`. `README.md` is the user-facing setup guide; update it when commands or behavior change.
+`src/codex_proxy/` holds the runtime code (src-layout). Keep CLI entrypoints in `src/codex_proxy/cli.py`, HTTP server logic in `src/codex_proxy/server.py`, request/response mapping in `src/codex_proxy/translator.py`, and account or auth state in `src/codex_proxy/accounts.py`, `src/codex_proxy/auth.py`, and `src/codex_proxy/config.py`. Put unit tests in `tests/unit/` with names like `test_server.py` and `test_auth.py`. `README.md` is the user-facing setup guide; update it when commands or behavior change.
 
 ## Build, Test, and Development Commands
 Use Python 3.12+ and `uv` for environment and dependency management.
@@ -19,7 +19,7 @@ Logs into ChatGPT and starts the local proxy for manual checks.
 
 ```bash
 uv run --frozen pytest
-uv run --frozen pytest tests/test_server.py
+uv run --frozen pytest tests/unit/test_server.py
 uv run --frozen ruff check .
 uv run --frozen ruff format --check .
 uv run --frozen mypy src
