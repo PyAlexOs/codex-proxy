@@ -12,7 +12,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Event, Thread
-from typing import Any
+from typing import Any, Final
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import aiohttp
@@ -29,6 +29,10 @@ from codex_proxy.config import (
 )
 
 log = logging.getLogger(__name__)
+
+# PKCE code_verifier: request 64 random bytes, cap length at the RFC 7636 maximum.
+_PKCE_VERIFIER_BYTES: Final = 64
+_PKCE_VERIFIER_MAX_LENGTH: Final = 128
 
 
 def _get_proxy() -> str | None:
@@ -52,7 +56,7 @@ def _open_browser(url: str) -> None:
 
 def _generate_pkce() -> tuple[str, str]:
     """Generate PKCE code_verifier and code_challenge."""
-    verifier = secrets.token_urlsafe(64)[:128]
+    verifier = secrets.token_urlsafe(_PKCE_VERIFIER_BYTES)[:_PKCE_VERIFIER_MAX_LENGTH]
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
     return verifier, challenge
@@ -232,8 +236,7 @@ def _build_credentials(
         "access_token": access_token,
         "refresh_token": token_response.get("refresh_token"),
         "account_id": account_id,
-        "email": _extract_optional_claim(identity_token, "email")
-        or (previous or {}).get("email"),
+        "email": _extract_optional_claim(identity_token, "email") or (previous or {}).get("email"),
         "user_id": _extract_optional_claim(identity_token, "sub", "user_id")
         or (previous or {}).get("user_id"),
         "name": _extract_optional_claim(identity_token, "name", "preferred_username")

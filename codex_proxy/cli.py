@@ -236,9 +236,7 @@ def switch(query: str | None) -> None:
         raise click.ClickException("Use one of the account ids shown above.")
 
     selected = activate_account(selected_record["account_id"])
-    refreshed, usage, error = asyncio.run(
-        _refresh_account_usage(selected, selected["account_id"])
-    )
+    refreshed, usage, error = asyncio.run(_refresh_account_usage(selected, selected["account_id"]))
     click.echo(f"Active account: {_display_name(refreshed)}")
     click.echo(f"Account ID: {refreshed['account_id']}")
     click.echo(f"Plan: {_account_plan(refreshed, usage)}")

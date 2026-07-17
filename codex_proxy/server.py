@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import time
-from typing import Any
+from typing import Any, Final
 
 from aiohttp import web
 from curl_cffi import CurlOpt
@@ -48,6 +48,8 @@ async def api_key_middleware(request: web.Request, handler):
             status=401,
         )
     return await handler(request)
+
+
 _UNSUPPORTED_RESPONSES_PARAMS = {
     "temperature",
     "top_p",
@@ -73,6 +75,14 @@ _UNSUPPORTED_RESPONSES_PARAMS = {
 }
 _UPSTREAM_TIMEOUT_SECONDS = 120
 _MAX_UPSTREAM_ATTEMPTS = 2
+
+# Truncation limits for log lines and surfaced error detail — upstream bodies and
+# SSE payloads can be large, so we cap what we log or echo back to callers.
+_REQUEST_BODY_LOG_LIMIT: Final = 5000
+_ERROR_TEXT_LOG_LIMIT: Final = 1000
+_ERROR_DETAIL_LIMIT: Final = 500
+_EVENT_DATA_LOG_LIMIT: Final = 1000
+_SSE_DATA_LOG_LIMIT: Final = 200
 _RETRIABLE_UPSTREAM_ERROR_CODES = {18, 35, 52, 55, 56, 92}
 _RETRIABLE_UPSTREAM_EVENT_MARKERS = (
     "serviceunavailable",
@@ -301,7 +311,9 @@ async def _ensure_stream_prepared(
     return response
 
 
-def _build_error_payload(message: str, error_type: str, detail: str | None = None) -> dict[str, Any]:
+def _build_error_payload(
+    message: str, error_type: str, detail: str | None = None
+) -> dict[str, Any]:
     """Build a standard OpenAI-style error payload."""
     error: dict[str, Any] = {"message": message, "type": error_type}
     if detail:
@@ -447,7 +459,9 @@ def _parse_sse_data_line(line: str) -> str | None:
     return stripped[6:]
 
 
-def _merge_tool_call_delta(tool_calls_by_index: dict[int, dict[str, Any]], delta_calls: Any) -> None:
+def _merge_tool_call_delta(
+    tool_calls_by_index: dict[int, dict[str, Any]], delta_calls: Any
+) -> None:
     """Merge streamed tool_call deltas into indexed tool call state."""
     if not isinstance(delta_calls, list):
         return
@@ -628,7 +642,7 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse | 
         responses_body.get("tool_choice", "N/A"),
         len(responses_body.get("input", [])),
     )
-    log.debug("Upstream request body: %s", json.dumps(responses_body)[:5000])
+    log.debug("Upstream request body: %s", json.dumps(responses_body)[:_REQUEST_BODY_LOG_LIMIT])
 
     session: AsyncSession = request.app["upstream_session"]
     for attempt in range(1, _MAX_UPSTREAM_ATTEMPTS + 1):
@@ -644,12 +658,16 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse | 
 
             if upstream.status_code != 200:
                 error_text = await _read_upstream_text(upstream)
-                log.error("Upstream error %d: %s", upstream.status_code, error_text[:1000])
+                log.error(
+                    "Upstream error %d: %s",
+                    upstream.status_code,
+                    error_text[:_ERROR_TEXT_LOG_LIMIT],
+                )
                 return web.json_response(
                     _build_error_payload(
                         f"ChatGPT API error: {upstream.status_code}",
                         "upstream_error",
-                        error_text[:500],
+                        error_text[:_ERROR_DETAIL_LIMIT],
                     ),
                     status=upstream.status_code,
                 )
@@ -671,7 +689,7 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse | 
                     try:
                         event_data = json.loads(data_str)
                     except json.JSONDecodeError:
-                        log.warning("Unparseable SSE data: %s", data_str[:200])
+                        log.warning("Unparseable SSE data: %s", data_str[:_SSE_DATA_LOG_LIMIT])
                         continue
 
                     event_type = event_data.get("type", "")
@@ -685,7 +703,7 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse | 
                         log_method(
                             "Upstream streaming event %s: %s",
                             event_type,
-                            json.dumps(event_data)[:1000],
+                            json.dumps(event_data)[:_EVENT_DATA_LOG_LIMIT],
                         )
                         if retriable_event:
                             retry_stream = True
@@ -726,7 +744,7 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse | 
                 try:
                     event_data = json.loads(data_str)
                 except json.JSONDecodeError:
-                    log.warning("Unparseable upstream SSE data: %s", data_str[:200])
+                    log.warning("Unparseable upstream SSE data: %s", data_str[:_SSE_DATA_LOG_LIMIT])
                     continue
 
                 event_type = event_data.get("type", "")
@@ -740,7 +758,7 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse | 
                     log_method(
                         "Upstream non-stream event %s: %s",
                         event_type,
-                        json.dumps(event_data)[:1000],
+                        json.dumps(event_data)[:_EVENT_DATA_LOG_LIMIT],
                     )
                     if retriable_event:
                         retry_nonstream = True
@@ -824,7 +842,9 @@ async def handle_messages(request: web.Request) -> web.StreamResponse | web.Resp
     client_stream = bool(raw_body.get("stream", False))
     body = anthropic_messages_to_responses(raw_body)
     body["stream"] = True
-    response_model = raw_body.get("model") if isinstance(raw_body.get("model"), str) else body["model"]
+    response_model = (
+        raw_body.get("model") if isinstance(raw_body.get("model"), str) else body["model"]
+    )
 
     try:
         credentials = await ensure_credentials()
@@ -852,9 +872,15 @@ async def handle_messages(request: web.Request) -> web.StreamResponse | web.Resp
 
             if upstream.status_code != 200:
                 error_text = await _read_upstream_text(upstream)
-                log.error("Upstream /messages error %d: %s", upstream.status_code, error_text[:1000])
+                log.error(
+                    "Upstream /messages error %d: %s",
+                    upstream.status_code,
+                    error_text[:_ERROR_TEXT_LOG_LIMIT],
+                )
                 return web.json_response(
-                    _build_anthropic_error_payload(error_text[:1000], "upstream_error"),
+                    _build_anthropic_error_payload(
+                        error_text[:_ERROR_TEXT_LOG_LIMIT], "upstream_error"
+                    ),
                     status=upstream.status_code,
                 )
 
@@ -872,7 +898,10 @@ async def handle_messages(request: web.Request) -> web.StreamResponse | web.Resp
                 try:
                     event_data = json.loads(data_str)
                 except json.JSONDecodeError:
-                    log.warning("Unparseable upstream SSE data on /messages: %s", data_str[:200])
+                    log.warning(
+                        "Unparseable upstream SSE data on /messages: %s",
+                        data_str[:_SSE_DATA_LOG_LIMIT],
+                    )
                     continue
 
                 event_type = event_data.get("type", "")
@@ -886,7 +915,7 @@ async def handle_messages(request: web.Request) -> web.StreamResponse | web.Resp
                     log_method(
                         "Upstream Anthropic event %s: %s",
                         event_type,
-                        json.dumps(event_data)[:1000],
+                        json.dumps(event_data)[:_EVENT_DATA_LOG_LIMIT],
                     )
                     if retriable_event:
                         retry_stream = True
@@ -896,7 +925,9 @@ async def handle_messages(request: web.Request) -> web.StreamResponse | web.Resp
                             await _ensure_stream_prepared(response, request)
                             await response.write(sse_line.encode())
                         return response
-                    return web.json_response({"type": "error", "error": event_data.get("error", event_data)}, status=502)
+                    return web.json_response(
+                        {"type": "error", "error": event_data.get("error", event_data)}, status=502
+                    )
 
                 sse_lines = translator.translate_event(event_type, event_data)
                 if client_stream and response is not None:
@@ -921,7 +952,9 @@ async def handle_messages(request: web.Request) -> web.StreamResponse | web.Resp
                 return web.json_response(translator.build_response())
 
             return web.json_response(
-                _build_anthropic_error_payload("Missing response.completed event", "upstream_error"),
+                _build_anthropic_error_payload(
+                    "Missing response.completed event", "upstream_error"
+                ),
                 status=502,
             )
 
@@ -989,7 +1022,7 @@ async def handle_responses(request: web.Request) -> web.StreamResponse | web.Res
         client_stream,
         len(body.get("input", [])) if isinstance(body.get("input"), list) else 0,
     )
-    log.debug("Upstream /responses request body: %s", json.dumps(body)[:5000])
+    log.debug("Upstream /responses request body: %s", json.dumps(body)[:_REQUEST_BODY_LOG_LIMIT])
 
     session: AsyncSession = request.app["upstream_session"]
     response = _make_stream_response() if client_stream else None
@@ -1006,7 +1039,11 @@ async def handle_responses(request: web.Request) -> web.StreamResponse | web.Res
 
             if upstream.status_code != 200:
                 error_text = await _read_upstream_text(upstream)
-                log.error("Upstream /responses error %d: %s", upstream.status_code, error_text[:1000])
+                log.error(
+                    "Upstream /responses error %d: %s",
+                    upstream.status_code,
+                    error_text[:_ERROR_TEXT_LOG_LIMIT],
+                )
                 try:
                     return web.json_response(json.loads(error_text), status=upstream.status_code)
                 except json.JSONDecodeError:

@@ -2,6 +2,7 @@
 
 import asyncio
 import errno
+import json
 from threading import Event
 from urllib.parse import parse_qs, urlparse
 
@@ -93,10 +94,8 @@ def test_cli_login_shows_clean_error_without_traceback(monkeypatch):
 
 
 def _jwt_with_account_id(account_id: str) -> str:
-    payload = (
-        '{"https://api.openai.com/auth":{"chatgpt_account_id":"'
-        + account_id
-        + '"}}'
+    payload = json.dumps(
+        {"https://api.openai.com/auth": {"chatgpt_account_id": account_id}}
     ).encode("utf-8")
     encoded = auth.base64.urlsafe_b64encode(payload).rstrip(b"=").decode("ascii")
     return f"header.{encoded}.signature"

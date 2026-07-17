@@ -63,9 +63,7 @@ def test_normalize_responses_body_drops_unsupported_params_and_sets_defaults():
     assert body["instructions"] == "You are a helpful assistant."
     assert body["store"] is False
     assert body["stream"] is True
-    assert body["input"] == [
-        {"role": "user", "content": [{"type": "input_text", "text": "hi"}]}
-    ]
+    assert body["input"] == [{"role": "user", "content": [{"type": "input_text", "text": "hi"}]}]
 
 
 def test_normalize_responses_body_keeps_existing_values():
@@ -257,7 +255,7 @@ def test_normalize_responses_body_keeps_explicit_parallel_tool_calls():
 
 
 def test_parse_sse_data_line_extracts_payload():
-    assert _parse_sse_data_line("data: {\"ok\":true}\n\n") == "{\"ok\":true}"
+    assert _parse_sse_data_line('data: {"ok":true}\n\n') == '{"ok":true}'
     assert _parse_sse_data_line("event: ping") is None
 
 
@@ -269,7 +267,13 @@ def test_aggregate_nonstream_chat_completion_text():
                 "object": "chat.completion.chunk",
                 "created": 123,
                 "model": "gpt-5.3-codex",
-                "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": None}],
+                "choices": [
+                    {
+                        "index": 0,
+                        "delta": {"role": "assistant", "content": ""},
+                        "finish_reason": None,
+                    }
+                ],
             },
             {
                 "id": "chatcmpl-test",
@@ -357,9 +361,7 @@ def test_aggregate_nonstream_chat_completion_tool_calls():
                 "choices": [
                     {
                         "index": 0,
-                        "delta": {
-                            "tool_calls": [{"index": 0, "function": {"arguments": 'lo"}'}}]
-                        },
+                        "delta": {"tool_calls": [{"index": 0, "function": {"arguments": 'lo"}'}}]},
                         "finish_reason": "tool_calls",
                     }
                 ],
@@ -590,7 +592,10 @@ async def test_handle_responses_stream_writes_sse_error_after_upstream_reset(mon
 
     assert isinstance(response, _FakeStreamResponse)
     body = b"".join(response.writes).decode()
-    assert '"type":"response.output_text.delta"' in body or '"type": "response.output_text.delta"' in body
+    assert (
+        '"type":"response.output_text.delta"' in body
+        or '"type": "response.output_text.delta"' in body
+    )
     assert '"type": "error"' in body
     assert "connection_error" in body
     assert body.endswith("data: [DONE]\n\n")

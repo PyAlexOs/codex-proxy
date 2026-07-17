@@ -4,9 +4,16 @@ import json
 import logging
 import time
 import uuid
-from typing import Any
+from typing import Any, Final
 
 log = logging.getLogger(__name__)
+
+# Length caps for generated identifiers (Responses / Anthropic id formats).
+_TOOL_CALL_ID_MAX_LENGTH: Final = 64
+_TOOL_USE_ID_SUFFIX_LENGTH: Final = 40
+_TOOL_USE_ID_HEX_LENGTH: Final = 12
+_CHAT_COMPLETION_ID_HEX_LENGTH: Final = 12
+_MESSAGE_ID_HEX_LENGTH: Final = 24
 
 # Parameters that the Codex/Responses API does not support.
 # We log a warning when clients send these so failures are traceable.
@@ -289,10 +296,10 @@ def anthropic_messages_to_responses(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def _normalize_tool_call_id(call_id: str) -> str:
-    """Ensure tool call ID starts with 'fc_' and is <= 64 chars."""
+    """Ensure tool call ID starts with 'fc_' and is <= _TOOL_CALL_ID_MAX_LENGTH chars."""
     if not call_id.startswith("fc_"):
         call_id = f"fc_{call_id}"
-    return call_id[:64]
+    return call_id[:_TOOL_CALL_ID_MAX_LENGTH]
 
 
 def _tool_call_id_to_anthropic(call_id: str) -> str:
@@ -300,7 +307,9 @@ def _tool_call_id_to_anthropic(call_id: str) -> str:
     normalized = _normalize_tool_call_id(call_id)
     suffix = normalized[3:] if normalized.startswith("fc_") else normalized
     suffix = suffix.replace("-", "").replace("_", "")
-    return f"toolu_{suffix[:40] or uuid.uuid4().hex[:12]}"
+    return (
+        f"toolu_{suffix[:_TOOL_USE_ID_SUFFIX_LENGTH] or uuid.uuid4().hex[:_TOOL_USE_ID_HEX_LENGTH]}"
+    )
 
 
 def _normalize_model_name(model: Any, default: str) -> str:
@@ -502,7 +511,7 @@ class ResponseStreamTranslator:
 
     def __init__(self, model: str) -> None:
         self.model = model
-        self.chunk_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
+        self.chunk_id = f"chatcmpl-{uuid.uuid4().hex[:_CHAT_COMPLETION_ID_HEX_LENGTH]}"
         self.sent_role = False
         self.tool_call_index = -1
         # Track function_call item IDs to assign sequential indices
@@ -630,7 +639,7 @@ class AnthropicStreamTranslator:
 
     def __init__(self, model: str) -> None:
         self.model = model
-        self.message_id = f"msg_{uuid.uuid4().hex[:24]}"
+        self.message_id = f"msg_{uuid.uuid4().hex[:_MESSAGE_ID_HEX_LENGTH]}"
         self.started = False
         self.closed = False
         self.current_block_index: int | None = None
@@ -855,11 +864,7 @@ class AnthropicStreamTranslator:
                 "error",
                 {
                     "type": "error",
-                    "error": (
-                        payload
-                        if isinstance(payload, dict)
-                        else {"message": str(payload)}
-                    ),
+                    "error": (payload if isinstance(payload, dict) else {"message": str(payload)}),
                 },
             )
         ]

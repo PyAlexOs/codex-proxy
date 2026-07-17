@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Final
 
 import aiohttp
 
 from codex_proxy.config import USAGE_ENDPOINT
+
+# Cap the upstream error body echoed into UsageLookupError messages.
+_ERROR_BODY_LOG_LIMIT: Final = 200
 
 
 class UsageLookupError(RuntimeError):
@@ -92,7 +95,9 @@ async def fetch_usage(credentials: dict[str, Any]) -> dict[str, Any] | None:
             async with session.get(USAGE_ENDPOINT, headers=headers, proxy=proxy) as resp:
                 if resp.status != 200:
                     body = await resp.text()
-                    raise UsageLookupError(f"usage lookup failed ({resp.status}): {body[:200]}")
+                    raise UsageLookupError(
+                        f"usage lookup failed ({resp.status}): {body[:_ERROR_BODY_LOG_LIMIT]}"
+                    )
                 data = await resp.json(content_type=None)
                 return parse_usage_payload(data)
     except UsageLookupError:
