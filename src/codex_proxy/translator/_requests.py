@@ -2,7 +2,7 @@
 
 import json
 import logging
-from typing import Any
+from typing import Any, Final
 
 from codex_proxy.translator._content import (
     _anthropic_part_to_assistant_content,
@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 
 # Parameters that the Codex/Responses API does not support.
 # We log a warning when clients send these so failures are traceable.
-_UNSUPPORTED_PARAMS = {
+_UNSUPPORTED_PARAMS: Final = {
     "temperature",
     "top_p",
     "frequency_penalty",
@@ -48,7 +48,6 @@ def chat_to_responses(request: dict[str, Any]) -> dict[str, Any]:
     Input: standard OpenAI /v1/chat/completions request
     Output: ChatGPT /backend-api/responses request body
     """
-    # Warn about unsupported parameters so clients can trace silent drops.
     dropped = _UNSUPPORTED_PARAMS & request.keys()
     if dropped:
         log.warning("Dropping unsupported parameters: %s", ", ".join(sorted(dropped)))
@@ -62,7 +61,6 @@ def chat_to_responses(request: dict[str, Any]) -> dict[str, Any]:
         content = msg.get("content", "")
 
         if role == "system":
-            # Collect all system messages; they are concatenated later.
             text = _extract_text(content)
             if text:
                 system_parts.append(text)
@@ -102,7 +100,6 @@ def chat_to_responses(request: dict[str, Any]) -> dict[str, Any]:
                     )
 
         elif role == "tool":
-            # Tool result → function_call_output
             call_id = _normalize_tool_call_id(msg.get("tool_call_id", ""))
             input_items.append(
                 {
@@ -136,7 +133,6 @@ def chat_to_responses(request: dict[str, Any]) -> dict[str, Any]:
 
     if request.get("tools"):
         body["tools"] = _convert_tools(request["tools"])
-        # Only set tool_choice / parallel_tool_calls when tools are present
         body["tool_choice"] = request.get("tool_choice", "auto")
         body["parallel_tool_calls"] = request.get("parallel_tool_calls", True)
 

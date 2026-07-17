@@ -2,15 +2,15 @@
 
 import logging
 import os
+from typing import Final
 
 from aiohttp import web
 from aiohttp.typedefs import Handler
 
 log = logging.getLogger(__name__)
 
-# --- API key authentication middleware ---
-_API_KEY = os.environ.get("CODEX_PROXY_API_KEY")
-_PUBLIC_PATHS = {"/health"}
+_API_KEY: Final = os.environ.get("CODEX_PROXY_API_KEY")
+_PUBLIC_PATHS: Final = {"/health"}
 
 
 @web.middleware

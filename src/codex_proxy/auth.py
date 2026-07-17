@@ -67,7 +67,6 @@ def _decode_jwt_payload(token: str) -> dict[str, Any]:
     parts = token.split(".")
     if len(parts) != 3:
         raise ValueError("Invalid JWT token format")
-    # Add padding
     payload_b64 = parts[1] + "=" * (4 - len(parts[1]) % 4)
     payload_bytes = base64.urlsafe_b64decode(payload_b64)
     payload: dict[str, Any] = json.loads(payload_bytes)

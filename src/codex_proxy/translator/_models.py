@@ -1,8 +1,8 @@
 """Model-name aliasing and tool-strictness normalization."""
 
-from typing import Any
+from typing import Any, Final
 
-_CLAUDE_MODEL_ALIASES = {
+_CLAUDE_MODEL_ALIASES: Final = {
     "claude-opus": "gpt-5.4",
     "claude-sonnet": "gpt-5.3-codex",
     "claude-haiku": "gpt-5.4-mini",

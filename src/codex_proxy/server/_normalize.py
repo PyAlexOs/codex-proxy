@@ -1,11 +1,11 @@
 """Normalize OpenAI-style /responses payloads for the ChatGPT Codex upstream."""
 
 import logging
-from typing import Any
+from typing import Any, Final
 
 log = logging.getLogger(__name__)
 
-_UNSUPPORTED_RESPONSES_PARAMS = {
+_UNSUPPORTED_RESPONSES_PARAMS: Final = {
     "temperature",
     "top_p",
     "frequency_penalty",

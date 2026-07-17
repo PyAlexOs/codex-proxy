@@ -3,7 +3,7 @@
 import json
 import uuid
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Final
 
 from codex_proxy.translator._ids import (
     _CHAT_COMPLETION_ID_HEX_LENGTH,
@@ -96,7 +96,6 @@ class ResponseStreamTranslator:
         response = data.get("response", {})
         usage_data = response.get("usage", {})
 
-        # Map stop reason
         status = response.get("status", "completed")
         finish_reason = "stop"
         if status == "incomplete":
@@ -127,7 +126,9 @@ class ResponseStreamTranslator:
         return [format_sse(json.dumps(chunk)), format_sse("[DONE]")]
 
 
-_EVENT_HANDLERS: dict[str, Callable[[ResponseStreamTranslator, dict[str, Any]], list[str]]] = {
+_EVENT_HANDLERS: Final[
+    dict[str, Callable[[ResponseStreamTranslator, dict[str, Any]], list[str]]]
+] = {
     "response.output_item.added": ResponseStreamTranslator._on_output_item_added,
     "response.output_text.delta": ResponseStreamTranslator._on_text_delta,
     "response.content_part.delta": ResponseStreamTranslator._on_text_delta,
@@ -374,8 +375,8 @@ class AnthropicStreamTranslator:
         ]
 
 
-_ANTHROPIC_EVENT_HANDLERS: dict[
-    str, Callable[[AnthropicStreamTranslator, dict[str, Any]], list[str]]
+_ANTHROPIC_EVENT_HANDLERS: Final[
+    dict[str, Callable[[AnthropicStreamTranslator, dict[str, Any]], list[str]]]
 ] = {
     "response.output_item.added": AnthropicStreamTranslator._on_output_item_added,
     "response.output_text.delta": AnthropicStreamTranslator._on_text_delta,

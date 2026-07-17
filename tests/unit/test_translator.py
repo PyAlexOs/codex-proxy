@@ -82,13 +82,11 @@ class TestChatToResponses:
         result = chat_to_responses(request)
         assert len(result["input"]) == 3
 
-        # Function call
         fc = result["input"][1]
         assert fc["type"] == "function_call"
         assert fc["name"] == "get_weather"
         assert fc["id"].startswith("fc_")
 
-        # Function output
         fo = result["input"][2]
         assert fo["type"] == "function_call_output"
         assert fo["output"] == "Sunny, 25C"
@@ -386,7 +384,6 @@ class TestResponseStreamTranslator:
     def test_text_streaming(self) -> None:
         t = ResponseStreamTranslator("gpt-5.1")
 
-        # output_item.added with message type
         lines = t.translate_event(
             "response.output_item.added",
             {
@@ -397,7 +394,6 @@ class TestResponseStreamTranslator:
         chunk = json.loads(lines[0].removeprefix("data: ").strip())
         assert chunk["choices"][0]["delta"]["role"] == "assistant"
 
-        # text delta
         lines = t.translate_event("response.output_text.delta", {"delta": "Hello"})
         assert len(lines) == 1
         chunk = json.loads(lines[0].removeprefix("data: ").strip())
@@ -406,7 +402,6 @@ class TestResponseStreamTranslator:
     def test_tool_call_streaming(self) -> None:
         t = ResponseStreamTranslator("gpt-5.1")
 
-        # function_call item added
         lines = t.translate_event(
             "response.output_item.added",
             {
@@ -424,7 +419,6 @@ class TestResponseStreamTranslator:
         assert tc["index"] == 0
         assert tc["function"]["name"] == "get_weather"
 
-        # arguments delta
         lines = t.translate_event(
             "response.function_call_arguments.delta",
             {
