@@ -27,7 +27,7 @@ def _post_paths() -> set[str]:
     return paths
 
 
-def test_post_routes_include_chat_completions_and_responses():
+def test_post_routes_include_chat_completions_and_responses() -> None:
     paths = _post_paths()
     assert "/v1/chat/completions" in paths
     assert "/chat/completions" in paths
@@ -39,7 +39,7 @@ def test_post_routes_include_chat_completions_and_responses():
     assert "/messages/count_tokens" in paths
 
 
-def test_normalize_responses_body_drops_unsupported_params_and_sets_defaults():
+def test_normalize_responses_body_drops_unsupported_params_and_sets_defaults() -> None:
     body, client_stream = _normalize_responses_body(
         {
             "model": "gpt-5.3-codex",
@@ -66,7 +66,7 @@ def test_normalize_responses_body_drops_unsupported_params_and_sets_defaults():
     assert body["input"] == [{"role": "user", "content": [{"type": "input_text", "text": "hi"}]}]
 
 
-def test_normalize_responses_body_keeps_existing_values():
+def test_normalize_responses_body_keeps_existing_values() -> None:
     body, client_stream = _normalize_responses_body(
         {
             "model": "gpt-5.3-codex",
@@ -82,7 +82,7 @@ def test_normalize_responses_body_keeps_existing_values():
     assert body["stream"] is True
 
 
-def test_normalize_responses_body_converts_chat_style_tools_and_tool_choice():
+def test_normalize_responses_body_converts_chat_style_tools_and_tool_choice() -> None:
     body, _ = _normalize_responses_body(
         {
             "model": "gpt-5.3-codex",
@@ -116,7 +116,7 @@ def test_normalize_responses_body_converts_chat_style_tools_and_tool_choice():
     assert body["tool_choice"] == {"type": "function", "name": "search_docs"}
 
 
-def test_normalize_responses_body_keeps_responses_style_tools_unchanged():
+def test_normalize_responses_body_keeps_responses_style_tools_unchanged() -> None:
     body, _ = _normalize_responses_body(
         {
             "model": "gpt-5.3-codex",
@@ -146,7 +146,7 @@ def test_normalize_responses_body_keeps_responses_style_tools_unchanged():
     assert body["tool_choice"] == {"type": "function", "name": "search_docs"}
 
 
-def test_normalize_responses_body_normalizes_litellm_input_and_strict_null():
+def test_normalize_responses_body_normalizes_litellm_input_and_strict_null() -> None:
     body, _ = _normalize_responses_body(
         {
             "model": "gpt-5.3-codex",
@@ -196,7 +196,7 @@ def test_normalize_responses_body_normalizes_litellm_input_and_strict_null():
     assert body["parallel_tool_calls"] is False
 
 
-def test_normalize_responses_body_converts_openai_image_parts():
+def test_normalize_responses_body_converts_openai_image_parts() -> None:
     body, _ = _normalize_responses_body(
         {
             "model": "gpt-5.3-codex",
@@ -234,7 +234,7 @@ def test_normalize_responses_body_converts_openai_image_parts():
     ]
 
 
-def test_normalize_responses_body_keeps_explicit_parallel_tool_calls():
+def test_normalize_responses_body_keeps_explicit_parallel_tool_calls() -> None:
     body, _ = _normalize_responses_body(
         {
             "model": "gpt-5.3-codex",
@@ -254,12 +254,12 @@ def test_normalize_responses_body_keeps_explicit_parallel_tool_calls():
     assert body["parallel_tool_calls"] is True
 
 
-def test_parse_sse_data_line_extracts_payload():
+def test_parse_sse_data_line_extracts_payload() -> None:
     assert _parse_sse_data_line('data: {"ok":true}\n\n') == '{"ok":true}'
     assert _parse_sse_data_line("event: ping") is None
 
 
-def test_aggregate_nonstream_chat_completion_text():
+def test_aggregate_nonstream_chat_completion_text() -> None:
     completion = _aggregate_nonstream_chat_completion(
         [
             {
@@ -306,7 +306,7 @@ def test_aggregate_nonstream_chat_completion_text():
     assert completion["usage"]["total_tokens"] == 3
 
 
-def test_aggregate_nonstream_chat_completion_tool_calls():
+def test_aggregate_nonstream_chat_completion_tool_calls() -> None:
     completion = _aggregate_nonstream_chat_completion(
         [
             {
@@ -378,7 +378,7 @@ def test_aggregate_nonstream_chat_completion_tool_calls():
     assert completion["choices"][0]["finish_reason"] == "tool_calls"
 
 
-def test_estimate_anthropic_input_tokens_counts_system_messages_and_tool_results():
+def test_estimate_anthropic_input_tokens_counts_system_messages_and_tool_results() -> None:
     payload = {
         "system": [{"type": "text", "text": "Be careful."}],
         "messages": [
@@ -471,7 +471,7 @@ async def _fake_credentials():
 
 
 @pytest.mark.asyncio
-async def test_handle_chat_completions_retries_before_first_downstream_byte(monkeypatch):
+async def test_handle_chat_completions_retries_before_first_downstream_byte(monkeypatch) -> None:
     first_error = _FakeRequestError(
         "Failed to perform, curl: (35) Recv failure: Connection reset by peer",
         35,
@@ -514,7 +514,7 @@ async def test_handle_chat_completions_retries_before_first_downstream_byte(monk
 
 
 @pytest.mark.asyncio
-async def test_handle_chat_completions_retries_transient_upstream_error_event(monkeypatch):
+async def test_handle_chat_completions_retries_transient_upstream_error_event(monkeypatch) -> None:
     session = _FakeSession(
         [
             _FakeUpstreamLines(
@@ -561,7 +561,7 @@ async def test_handle_chat_completions_retries_transient_upstream_error_event(mo
 
 
 @pytest.mark.asyncio
-async def test_handle_responses_stream_writes_sse_error_after_upstream_reset(monkeypatch):
+async def test_handle_responses_stream_writes_sse_error_after_upstream_reset(monkeypatch) -> None:
     stream_error = _FakeRequestError(
         "Failed to perform, curl: (35) Recv failure: Connection reset by peer",
         35,
@@ -602,7 +602,7 @@ async def test_handle_responses_stream_writes_sse_error_after_upstream_reset(mon
 
 
 @pytest.mark.asyncio
-async def test_handle_messages_streams_anthropic_events(monkeypatch):
+async def test_handle_messages_streams_anthropic_events(monkeypatch) -> None:
     session = _FakeSession(
         [
             _FakeUpstreamLines(
@@ -639,7 +639,9 @@ async def test_handle_messages_streams_anthropic_events(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_handle_messages_nonstream_upstream_http_error_uses_anthropic_shape(monkeypatch):
+async def test_handle_messages_nonstream_upstream_http_error_uses_anthropic_shape(
+    monkeypatch,
+) -> None:
     session = _FakeSession([_FakeUpstreamContent([b"model not found"], status_code=404)])
     request = _FakeRequest(
         {
@@ -666,7 +668,7 @@ async def test_handle_messages_nonstream_upstream_http_error_uses_anthropic_shap
 
 
 @pytest.mark.asyncio
-async def test_handle_count_tokens_returns_estimate(monkeypatch):
+async def test_handle_count_tokens_returns_estimate(monkeypatch) -> None:
     request = _FakeRequest(
         {
             "messages": [{"role": "user", "content": [{"type": "text", "text": "Hello"}]}],
@@ -681,3 +683,169 @@ async def test_handle_count_tokens_returns_estimate(monkeypatch):
 
     assert response.status == 200
     assert response.data["input_tokens"] > 0
+
+
+@pytest.mark.asyncio
+async def test_handle_chat_completions_streams_success(monkeypatch) -> None:
+    session = _FakeSession(
+        [
+            _FakeUpstreamLines(
+                [
+                    'data: {"type":"response.output_item.added","item":{"type":"message","id":"m","role":"assistant"}}',
+                    'data: {"type":"response.output_text.delta","delta":"Hi"}',
+                    'data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":1,"output_tokens":1}}}',
+                    "data: [DONE]",
+                ]
+            )
+        ]
+    )
+    request = _FakeRequest(
+        {"model": "gpt-5.1", "messages": [{"role": "user", "content": "Hi"}], "stream": True},
+        {"upstream_session": session},
+    )
+
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server.web.StreamResponse", _FakeStreamResponse)
+
+    response = await handle_chat_completions(request)
+
+    assert isinstance(response, _FakeStreamResponse)
+    body = b"".join(response.writes).decode()
+    assert '"content": "Hi"' in body
+    assert "data: [DONE]" in body
+
+
+@pytest.mark.asyncio
+async def test_handle_chat_completions_nonstream_aggregates(monkeypatch) -> None:
+    session = _FakeSession(
+        [
+            _FakeUpstreamLines(
+                [
+                    'data: {"type":"response.output_item.added","item":{"type":"message","id":"m","role":"assistant"}}',
+                    'data: {"type":"response.output_text.delta","delta":"Hello"}',
+                    'data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":1,"output_tokens":1}}}',
+                ]
+            )
+        ]
+    )
+    request = _FakeRequest(
+        {"model": "gpt-5.1", "messages": [{"role": "user", "content": "Hi"}], "stream": False},
+        {"upstream_session": session},
+    )
+
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server.web.json_response", _FakeJsonResponse)
+
+    response = await handle_chat_completions(request)
+
+    assert response.status == 200
+    assert response.data["choices"][0]["message"]["content"] == "Hello"
+
+
+@pytest.mark.asyncio
+async def test_handle_responses_streams_passthrough(monkeypatch) -> None:
+    session = _FakeSession([_FakeUpstreamContent([b"chunk-a", b"chunk-b"])])
+    request = _FakeRequest(
+        {"model": "gpt-5.1", "input": "Hi", "stream": True},
+        {"upstream_session": session},
+    )
+
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server.web.StreamResponse", _FakeStreamResponse)
+
+    response = await handle_responses(request)
+
+    assert isinstance(response, _FakeStreamResponse)
+    assert b"".join(response.writes) == b"chunk-achunk-b"
+
+
+@pytest.mark.asyncio
+async def test_handle_responses_nonstream_returns_completed(monkeypatch) -> None:
+    session = _FakeSession(
+        [
+            _FakeUpstreamLines(
+                [
+                    'data: {"type":"response.completed","response":{"id":"resp_1","status":"completed"}}',
+                    "data: [DONE]",
+                ]
+            )
+        ]
+    )
+    request = _FakeRequest(
+        {"model": "gpt-5.1", "input": "Hi", "stream": False},
+        {"upstream_session": session},
+    )
+
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server.web.json_response", _FakeJsonResponse)
+
+    response = await handle_responses(request)
+
+    assert response.status == 200
+    assert response.data == {"id": "resp_1", "status": "completed"}
+
+
+@pytest.mark.asyncio
+async def test_handle_chat_completions_upstream_http_error(monkeypatch) -> None:
+    session = _FakeSession([_FakeUpstreamContent([b"boom"], status_code=500)])
+    request = _FakeRequest(
+        {"model": "gpt-5.1", "messages": [{"role": "user", "content": "Hi"}], "stream": False},
+        {"upstream_session": session},
+    )
+
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server.web.json_response", _FakeJsonResponse)
+
+    response = await handle_chat_completions(request)
+
+    assert response.status == 500
+    assert response.data["error"]["type"] == "upstream_error"
+
+
+@pytest.mark.asyncio
+async def test_handle_messages_nonstream_returns_built_response(monkeypatch) -> None:
+    session = _FakeSession(
+        [
+            _FakeUpstreamLines(
+                [
+                    'data: {"type":"response.output_item.added","item":{"type":"message","id":"m","role":"assistant"}}',
+                    'data: {"type":"response.output_text.delta","delta":"Hi there"}',
+                    'data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":1,"output_tokens":2}}}',
+                ]
+            )
+        ]
+    )
+    request = _FakeRequest(
+        {
+            "model": "claude-sonnet-4-5",
+            "messages": [{"role": "user", "content": [{"type": "text", "text": "Ping"}]}],
+            "stream": False,
+        },
+        {"upstream_session": session},
+    )
+
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server.web.json_response", _FakeJsonResponse)
+
+    response = await handle_messages(request)
+
+    assert response.status == 200
+    assert response.data["type"] == "message"
+    assert response.data["content"][0]["text"] == "Hi there"
+
+
+@pytest.mark.asyncio
+async def test_handle_responses_upstream_error_passes_json_body(monkeypatch) -> None:
+    session = _FakeSession([_FakeUpstreamContent([b'{"error":"nope"}'], status_code=400)])
+    request = _FakeRequest(
+        {"model": "gpt-5.1", "input": "Hi", "stream": False},
+        {"upstream_session": session},
+    )
+
+    monkeypatch.setattr("codex_proxy.server._handlers.ensure_credentials", _fake_credentials)
+    monkeypatch.setattr("codex_proxy.server.web.json_response", _FakeJsonResponse)
+
+    response = await handle_responses(request)
+
+    assert response.status == 400
+    assert response.data == {"error": "nope"}

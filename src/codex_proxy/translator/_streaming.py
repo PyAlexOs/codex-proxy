@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 from codex_proxy.translator._ids import (
@@ -14,8 +15,7 @@ from codex_proxy.translator._sse import _format_anthropic_sse, format_sse, make_
 
 
 class ResponseStreamTranslator:
-    """Stateful translator that converts Responses API SSE events
-    into OpenAI Chat Completions SSE chunks."""
+    """Convert Responses API SSE events into OpenAI Chat Completions SSE chunks."""
 
     def __init__(self, model: str) -> None:
         self.model = model
@@ -127,7 +127,7 @@ class ResponseStreamTranslator:
         return [format_sse(json.dumps(chunk)), format_sse("[DONE]")]
 
 
-_EVENT_HANDLERS: dict[str, Any] = {
+_EVENT_HANDLERS: dict[str, Callable[[ResponseStreamTranslator, dict[str, Any]], list[str]]] = {
     "response.output_item.added": ResponseStreamTranslator._on_output_item_added,
     "response.output_text.delta": ResponseStreamTranslator._on_text_delta,
     "response.content_part.delta": ResponseStreamTranslator._on_text_delta,
@@ -374,7 +374,9 @@ class AnthropicStreamTranslator:
         ]
 
 
-_ANTHROPIC_EVENT_HANDLERS: dict[str, Any] = {
+_ANTHROPIC_EVENT_HANDLERS: dict[
+    str, Callable[[AnthropicStreamTranslator, dict[str, Any]], list[str]]
+] = {
     "response.output_item.added": AnthropicStreamTranslator._on_output_item_added,
     "response.output_text.delta": AnthropicStreamTranslator._on_text_delta,
     "response.content_part.delta": AnthropicStreamTranslator._on_text_delta,

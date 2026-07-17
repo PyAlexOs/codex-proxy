@@ -31,7 +31,7 @@ async def _create_upstream_session(app: web.Application) -> None:
 
 
 async def _close_upstream_session(app: web.Application) -> None:
-    session: AsyncSession = app["upstream_session"]
+    session = app["upstream_session"]
     await session.close()
 
 

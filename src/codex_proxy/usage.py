@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Final
 
 import aiohttp
@@ -126,7 +126,7 @@ def format_window(name: str, window: dict[str, Any] | None) -> str:
     remaining = remaining_percent(window)
     reset_at = window.get("reset_at")
     if isinstance(reset_at, int):
-        reset_str = datetime.fromtimestamp(reset_at, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        reset_str = datetime.fromtimestamp(reset_at, tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
     else:
         reset_str = "unknown"
     return f"{name}: {remaining}% left, resets {reset_str}"

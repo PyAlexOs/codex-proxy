@@ -28,13 +28,6 @@ dev = [
     "ruff>=0.8",
 ]
 
-[tool.ruff]
-line-length = 100
-target-version = "py312"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "N", "W"]
-ignore = ["E501"]
-
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+addopts = "--cov=codex_proxy --cov-report=term-missing --cov-fail-under=80"

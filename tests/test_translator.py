@@ -11,7 +11,7 @@ from codex_proxy.translator import (
 
 
 class TestChatToResponses:
-    def test_basic_user_message(self):
+    def test_basic_user_message(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [{"role": "user", "content": "Hello"}],
@@ -24,7 +24,7 @@ class TestChatToResponses:
         assert result["input"][0]["role"] == "user"
         assert result["input"][0]["content"] == [{"type": "input_text", "text": "Hello"}]
 
-    def test_system_message_becomes_instructions(self):
+    def test_system_message_becomes_instructions(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [
@@ -38,7 +38,7 @@ class TestChatToResponses:
         assert len(result["input"]) == 1
         assert result["input"][0]["role"] == "user"
 
-    def test_assistant_message(self):
+    def test_assistant_message(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [
@@ -53,7 +53,7 @@ class TestChatToResponses:
         assert assistant_msg["role"] == "assistant"
         assert assistant_msg["content"][0]["text"] == "Hello!"
 
-    def test_tool_call_and_result(self):
+    def test_tool_call_and_result(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [
@@ -94,7 +94,7 @@ class TestChatToResponses:
         assert fo["output"] == "Sunny, 25C"
         assert fo["call_id"].startswith("fc_")
 
-    def test_tools_conversion(self):
+    def test_tools_conversion(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [{"role": "user", "content": "Hi"}],
@@ -114,7 +114,7 @@ class TestChatToResponses:
         assert result["tools"][0]["name"] == "get_weather"
         assert result["tools"][0]["strict"] is False  # default when not specified
 
-    def test_temperature_and_max_tokens_stripped(self):
+    def test_temperature_and_max_tokens_stripped(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [{"role": "user", "content": "Hi"}],
@@ -125,7 +125,7 @@ class TestChatToResponses:
         assert "temperature" not in result
         assert "max_tokens" not in result
 
-    def test_reasoning_effort_and_verbosity_mapped(self):
+    def test_reasoning_effort_and_verbosity_mapped(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [{"role": "user", "content": "Hi"}],
@@ -136,7 +136,7 @@ class TestChatToResponses:
         assert result["reasoning"] == {"effort": "medium"}
         assert result["text"] == {"verbosity": "medium"}
 
-    def test_multiple_system_messages_concatenated(self):
+    def test_multiple_system_messages_concatenated(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [
@@ -149,7 +149,7 @@ class TestChatToResponses:
         assert "You are a coder." in result["instructions"]
         assert "Always use Python." in result["instructions"]
 
-    def test_assistant_content_and_tool_calls_both_preserved(self):
+    def test_assistant_content_and_tool_calls_both_preserved(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [
@@ -178,7 +178,7 @@ class TestChatToResponses:
         assert result["input"][2]["type"] == "function_call"
         assert result["input"][2]["name"] == "get_weather"
 
-    def test_tool_strict_forwarded(self):
+    def test_tool_strict_forwarded(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [{"role": "user", "content": "Hi"}],
@@ -197,7 +197,7 @@ class TestChatToResponses:
         result = chat_to_responses(request)
         assert result["tools"][0]["strict"] is True
 
-    def test_multipart_content(self):
+    def test_multipart_content(self) -> None:
         request = {
             "model": "gpt-5.1",
             "messages": [
@@ -228,7 +228,7 @@ class TestChatToResponses:
 
 
 class TestAnthropicMessagesToResponses:
-    def test_maps_claude_model_tiers_to_two_codex_levels(self):
+    def test_maps_claude_model_tiers_to_two_codex_levels(self) -> None:
         opus = anthropic_messages_to_responses({"model": "claude-opus-4-1", "messages": []})
         sonnet = anthropic_messages_to_responses({"model": "claude-sonnet-4-5", "messages": []})
         haiku = anthropic_messages_to_responses({"model": "claude-haiku-4-5", "messages": []})
@@ -237,7 +237,7 @@ class TestAnthropicMessagesToResponses:
         assert sonnet["model"] == "gpt-5.3-codex"
         assert haiku["model"] == "gpt-5.4-mini"
 
-    def test_maps_adaptive_thinking_to_high_reasoning(self):
+    def test_maps_adaptive_thinking_to_high_reasoning(self) -> None:
         result = anthropic_messages_to_responses(
             {
                 "model": "claude-opus-4-1",
@@ -249,7 +249,7 @@ class TestAnthropicMessagesToResponses:
         assert result["model"] == "gpt-5.4"
         assert result["reasoning"] == {"effort": "high"}
 
-    def test_maps_system_tools_and_tool_results(self):
+    def test_maps_system_tools_and_tool_results(self) -> None:
         request = {
             "model": "claude-sonnet-4-5",
             "system": "You are careful.",
@@ -306,7 +306,7 @@ class TestAnthropicMessagesToResponses:
         assert any(item.get("type") == "function_call" for item in result["input"])
         assert any(item.get("type") == "function_call_output" for item in result["input"])
 
-    def test_preserves_assistant_content_order_around_tool_calls(self):
+    def test_preserves_assistant_content_order_around_tool_calls(self) -> None:
         request = {
             "model": "claude-sonnet-4-5",
             "messages": [
@@ -347,7 +347,7 @@ class TestAnthropicMessagesToResponses:
             "content": [{"type": "output_text", "text": "After"}],
         }
 
-    def test_flattens_system_blocks_and_text_content(self):
+    def test_flattens_system_blocks_and_text_content(self) -> None:
         request = {
             "model": "claude-sonnet-4-5",
             "system": [
@@ -383,7 +383,7 @@ class TestAnthropicMessagesToResponses:
 
 
 class TestResponseStreamTranslator:
-    def test_text_streaming(self):
+    def test_text_streaming(self) -> None:
         t = ResponseStreamTranslator("gpt-5.1")
 
         # output_item.added with message type
@@ -403,7 +403,7 @@ class TestResponseStreamTranslator:
         chunk = json.loads(lines[0].removeprefix("data: ").strip())
         assert chunk["choices"][0]["delta"]["content"] == "Hello"
 
-    def test_tool_call_streaming(self):
+    def test_tool_call_streaming(self) -> None:
         t = ResponseStreamTranslator("gpt-5.1")
 
         # function_call item added
@@ -437,7 +437,7 @@ class TestResponseStreamTranslator:
         tc = chunk["choices"][0]["delta"]["tool_calls"][0]
         assert tc["function"]["arguments"] == '{"city":'
 
-    def test_completed_with_usage(self):
+    def test_completed_with_usage(self) -> None:
         t = ResponseStreamTranslator("gpt-5.1")
 
         lines = t.translate_event(
@@ -462,7 +462,7 @@ class TestResponseStreamTranslator:
         assert chunk["usage"]["completion_tokens"] == 50
         assert lines[1].strip() == "data: [DONE]"
 
-    def test_tool_calls_finish_reason(self):
+    def test_tool_calls_finish_reason(self) -> None:
         t = ResponseStreamTranslator("gpt-5.1")
 
         # Add a tool call first so finish_reason becomes "tool_calls"
@@ -484,7 +484,7 @@ class TestResponseStreamTranslator:
 
 
 class TestAnthropicStreamTranslator:
-    def test_emits_text_and_tool_events(self):
+    def test_emits_text_and_tool_events(self) -> None:
         translator = AnthropicStreamTranslator("gpt-5.4")
 
         start_lines = translator.translate_event(
@@ -508,7 +508,7 @@ class TestAnthropicStreamTranslator:
         assert any("text_delta" in line for line in text_lines)
         assert any("tool_use" in line for line in tool_lines)
 
-    def test_emits_input_json_deltas_and_message_stop(self):
+    def test_emits_input_json_deltas_and_message_stop(self) -> None:
         translator = AnthropicStreamTranslator("gpt-5.4")
         translator.translate_event(
             "response.output_item.added",
@@ -540,7 +540,7 @@ class TestAnthropicStreamTranslator:
         assert any('"stop_reason": "tool_use"' in line for line in done_lines)
         assert done_lines[-1].startswith("event: message_stop")
 
-    def test_completed_handles_missing_usage_details(self):
+    def test_completed_handles_missing_usage_details(self) -> None:
         translator = AnthropicStreamTranslator("gpt-5.4")
         translator.translate_event(
             "response.output_item.added",
@@ -555,7 +555,7 @@ class TestAnthropicStreamTranslator:
         assert any('"input_tokens": 0' in line for line in done_lines)
         assert done_lines[-1].startswith("event: message_stop")
 
-    def test_tool_only_reply_does_not_add_empty_text_block(self):
+    def test_tool_only_reply_does_not_add_empty_text_block(self) -> None:
         translator = AnthropicStreamTranslator("gpt-5.4")
 
         start_lines = translator.translate_event(

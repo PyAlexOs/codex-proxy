@@ -12,13 +12,14 @@ _CLAUDE_MODEL_ALIASES = {
 def _normalize_model_name(model: Any, default: str) -> str:
     if not isinstance(model, str) or not model:
         return default
-    if "/" in model:
-        model = model.split("/", 1)[1]
-    lowered = model.lower()
+    name: str = model
+    if "/" in name:
+        name = name.split("/", 1)[1]
+    lowered = name.lower()
     for prefix, target in _CLAUDE_MODEL_ALIASES.items():
         if lowered.startswith(prefix):
             return target
-    return model
+    return name
 
 
 def _normalize_tool_strict(value: Any) -> bool:

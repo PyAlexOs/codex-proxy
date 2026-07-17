@@ -3,6 +3,7 @@
 import asyncio
 import errno
 import json
+import time
 from threading import Event
 from urllib.parse import parse_qs, urlparse
 
@@ -12,7 +13,7 @@ from typer.testing import CliRunner
 from codex_proxy import auth, cli
 
 
-def test_start_callback_server_reports_busy_port_clearly(monkeypatch):
+def test_start_callback_server_reports_busy_port_clearly(monkeypatch) -> None:
     def fake_http_server(server_address, handler_class):
         del server_address, handler_class
         raise OSError(errno.EADDRINUSE, "Address already in use")
@@ -23,7 +24,7 @@ def test_start_callback_server_reports_busy_port_clearly(monkeypatch):
         auth._start_callback_server("expected-state")
 
 
-def test_wait_for_callback_closes_server():
+def test_wait_for_callback_closes_server() -> None:
     class FakeServer:
         def __init__(self):
             self.shutdown_called = False
@@ -49,7 +50,7 @@ def test_wait_for_callback_closes_server():
     assert server.server_close_called is True
 
 
-def test_login_uses_fixed_redirect_uri(monkeypatch):
+def test_login_uses_fixed_redirect_uri(monkeypatch) -> None:
     fake_server = object()
     opened_urls: list[str] = []
     saved_credentials: list[dict[str, object]] = []
@@ -77,10 +78,11 @@ def test_login_uses_fixed_redirect_uri(monkeypatch):
     redirect_uri = parse_qs(urlparse(opened_urls[0]).query)["redirect_uri"][0]
     assert redirect_uri == auth.REDIRECT_URI
     assert credentials["account_id"] == "acct-123"
-    assert saved_credentials and saved_credentials[0]["account_id"] == "acct-123"
+    assert saved_credentials
+    assert saved_credentials[0]["account_id"] == "acct-123"
 
 
-def test_cli_login_shows_clean_error_without_traceback(monkeypatch):
+def test_cli_login_shows_clean_error_without_traceback(monkeypatch) -> None:
     async def fake_login():
         raise RuntimeError("OAuth callback port 1455 is already in use.")
 
@@ -99,3 +101,66 @@ def _jwt_with_account_id(account_id: str) -> str:
     ).encode("utf-8")
     encoded = auth.base64.urlsafe_b64encode(payload).rstrip(b"=").decode("ascii")
     return f"header.{encoded}.signature"
+
+
+def test_extract_optional_claim_reads_and_ignores_bad_tokens() -> None:
+    token = _jwt_with_account_id("acct-9")
+    assert auth._extract_optional_claim(token, "chatgpt_account_id") is None  # nested claim
+    assert auth._extract_optional_claim(None, "sub") is None
+    assert auth._extract_optional_claim("not-a-jwt", "sub") is None
+
+
+def test_build_credentials_from_token_response() -> None:
+    token_response = {
+        "access_token": _jwt_with_account_id("acct-77"),
+        "refresh_token": "r",
+        "expires_in": 3600,
+    }
+    creds = auth._build_credentials(token_response)
+    assert creds["account_id"] == "acct-77"
+    assert creds["refresh_token"] == "r"
+    assert creds["expires_at"] > time.time()
+
+
+def test_is_expired_true_and_false() -> None:
+    assert auth.is_expired({"expires_at": time.time() - 10}) is True
+    assert auth.is_expired({"expires_at": time.time() + 3600}) is False
+
+
+def test_save_and_load_credentials_roundtrip(tmp_path) -> None:
+    path = tmp_path / "creds.json"
+    auth.save_credentials({"account_id": "acct-1"}, path)
+    assert auth.load_credentials(path) == {"account_id": "acct-1"}
+    assert auth.load_credentials(tmp_path / "missing.json") is None
+
+
+def test_ensure_credentials_not_logged_in(monkeypatch) -> None:
+    monkeypatch.setattr(auth, "load_credentials", lambda path: None)
+    with pytest.raises(RuntimeError, match="Not logged in"):
+        asyncio.run(auth.ensure_credentials())
+
+
+def test_ensure_credentials_returns_valid(monkeypatch) -> None:
+    creds = {"account_id": "acct-1", "expires_at": time.time() + 3600}
+    monkeypatch.setattr(auth, "load_credentials", lambda path: creds)
+    assert asyncio.run(auth.ensure_credentials()) == creds
+
+
+def test_ensure_credentials_refreshes_expired(monkeypatch) -> None:
+    expired = {"account_id": "old", "expires_at": time.time() - 10, "refresh_token": "r"}
+    monkeypatch.setattr(auth, "load_credentials", lambda path: expired)
+    monkeypatch.setattr(auth, "save_credentials", lambda credentials, path: None)
+
+    async def fake_refresh(refresh_token: str) -> dict[str, object]:
+        assert refresh_token == "r"
+        return {"access_token": _jwt_with_account_id("acct-new"), "expires_in": 3600}
+
+    monkeypatch.setattr(auth, "_refresh_token", fake_refresh)
+    result = asyncio.run(auth.ensure_credentials())
+    assert result["account_id"] == "acct-new"
+
+
+def test_ensure_credentials_expired_without_refresh_raises(monkeypatch) -> None:
+    monkeypatch.setattr(auth, "load_credentials", lambda path: {"expires_at": time.time() - 10})
+    with pytest.raises(RuntimeError, match="no refresh token"):
+        asyncio.run(auth.ensure_credentials())

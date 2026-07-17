@@ -1,0 +1,79 @@
+line-length = 100
+target-version = "py312"
+exclude = [
+    ".git",
+    "__pycache__",
+    "build",
+    "dist",
+    ".venv",
+    "venv",
+    "env",
+]
+
+[lint]
+extend-select = [
+    # --- Base rules ---
+    "C901",    # overly complex function
+    "I",       # isort: import ordering
+    "PERF401", # manual loop instead of a list comprehension
+    # --- Modern annotation style and best practices ---
+    "FA",     # future annotations
+    "F404",   # late __future__ import
+    "PYI",    # .pyi-specific rules
+    "UP006",  # use builtin generics (list instead of List, etc.)
+    "UP007",  # use X | Y instead of Union[X, Y]
+    "UP010",  # unnecessary __future__ import
+    "UP035",  # deprecated import
+    "UP037",  # unquoted annotations on Python 3.7+
+    "UP043",  # unnecessary default type arguments
+    # --- Local project rules ---
+    "ANN2",  # missing return type annotation
+    "ISC",   # implicit string concatenation
+    "PERF",  # all performance rules
+    "PGH",   # blanket noqa suppressions
+    "PT",    # pytest test style
+    "RUF10", # unused or invalid noqa
+    "TRY",   # try/except best practices
+    "UP",    # pyupgrade
+    "YTT",   # flake8-2020 (outdated version checks)
+    # --- Docstring rules ---
+    "D",     # pydocstyle
+]
+
+ignore = [
+    # --- Formatter-conflicting rules ---
+    "W191", "E111", "E114", "E117", "D206", "D300",
+    "Q000", "Q001", "Q002", "Q003", "COM812", "COM819",
+    # --- Local exceptions ---
+    "PERF203", # try/except inside a loop — allowed
+    "PT011",   # broad pytest.raises — refined per-case
+    "TRY003",  # long messages in raise — allowed
+    "TRY301",  # raise inside try — allowed
+    "TRY400",  # logging.error instead of exception — allowed
+    "ANN202",  # return type on private functions — not required
+    "ANN204",  # return type on special methods — not required
+    "C901",    # complex functions allowed in specific cases
+    # --- Docstring exceptions ---
+    "D100",    # module docstring — optional
+    "D104",    # __init__.py docstring — optional
+    "D107",    # __init__ method docstring — optional
+]
+
+[lint.per-file-ignores]
+# Tests are self-describing by name; don't force docstrings on test modules,
+# classes, or functions. mypy runs on src only, so test defs still keep return
+# annotations (ANN2) but not full parameter typing.
+"tests/**/*.py" = ["D101", "D102", "D103"]
+
+[lint.isort]
+combine-as-imports = true
+force-single-line = false
+known-first-party = ["codex_proxy"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[format]
+docstring-code-format = true
+quote-style = "double"
+skip-magic-trailing-comma = false

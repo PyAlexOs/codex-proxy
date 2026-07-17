@@ -23,7 +23,7 @@ def _credentials(account_id: str, email: str) -> dict[str, object]:
     }
 
 
-def test_upsert_and_switch_account(tmp_path):
+def test_upsert_and_switch_account(tmp_path) -> None:
     registry_path = tmp_path / "accounts" / "registry.json"
     accounts_dir = tmp_path / "accounts"
     active_path = tmp_path / "credentials.json"
@@ -57,7 +57,7 @@ def test_upsert_and_switch_account(tmp_path):
     assert json.loads(active_path.read_text())["account_id"] == "acct-2"
 
 
-def test_list_accounts_imports_legacy_active_credentials(tmp_path):
+def test_list_accounts_imports_legacy_active_credentials(tmp_path) -> None:
     registry_path = tmp_path / "accounts" / "registry.json"
     accounts_dir = tmp_path / "accounts"
     active_path = tmp_path / "credentials.json"
@@ -74,7 +74,7 @@ def test_list_accounts_imports_legacy_active_credentials(tmp_path):
     assert accounts[0]["label"] == "legacy@example.com"
 
 
-def test_find_matching_accounts_prefers_exact_label():
+def test_find_matching_accounts_prefers_exact_label() -> None:
     registry = {
         "active_account_id": "acct-1",
         "accounts": [
@@ -88,7 +88,7 @@ def test_find_matching_accounts_prefers_exact_label():
     assert [item["account_id"] for item in matches] == ["acct-1", "acct-2"]
 
 
-def test_remove_active_account_switches_to_next_one(tmp_path):
+def test_remove_active_account_switches_to_next_one(tmp_path) -> None:
     registry_path = tmp_path / "accounts" / "registry.json"
     accounts_dir = tmp_path / "accounts"
     active_path = tmp_path / "credentials.json"

@@ -43,9 +43,9 @@ def _to_input_content(content: Any) -> list[dict[str, Any]]:
                         input_image["detail"] = detail
                     result.append(input_image)
                 elif part.get("type") == "image":
-                    input_image = _anthropic_image_to_input_image(part)
-                    if input_image is not None:
-                        result.append(input_image)
+                    anthropic_image = _anthropic_image_to_input_image(part)
+                    if anthropic_image is not None:
+                        result.append(anthropic_image)
         return result
     return [{"type": "input_text", "text": str(content)}]
 

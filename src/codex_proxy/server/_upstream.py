@@ -57,9 +57,10 @@ def _is_retriable_upstream_event(event_type: str, event_data: dict[str, Any]) ->
 async def _read_upstream_text(upstream: Any) -> str:
     """Read full upstream response body as text."""
     try:
-        chunks = []
-        async for chunk in upstream.aiter_content():
-            chunks.append(chunk.decode(errors="replace") if isinstance(chunk, bytes) else chunk)
+        chunks = [
+            chunk.decode(errors="replace") if isinstance(chunk, bytes) else chunk
+            async for chunk in upstream.aiter_content()
+        ]
         return "".join(chunks)
     except Exception:
         text = getattr(upstream, "text", "")

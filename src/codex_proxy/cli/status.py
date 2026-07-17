@@ -1,7 +1,7 @@
 """`status` command: show current authentication status."""
 
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import typer
 
@@ -21,9 +21,7 @@ def status() -> None:
     account_id = credentials.get("account_id", "unknown")
     expires_at = credentials.get("expires_at", 0)
     remaining = expires_at - time.time()
-    expires_str = datetime.fromtimestamp(expires_at, tz=timezone.utc).strftime(
-        "%Y-%m-%d %H:%M:%S UTC"
-    )
+    expires_str = datetime.fromtimestamp(expires_at, tz=UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     typer.echo(f"Account ID: {account_id}")
     typer.echo(f"Expires at: {expires_str}")

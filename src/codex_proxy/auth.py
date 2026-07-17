@@ -70,7 +70,8 @@ def _decode_jwt_payload(token: str) -> dict[str, Any]:
     # Add padding
     payload_b64 = parts[1] + "=" * (4 - len(parts[1]) % 4)
     payload_bytes = base64.urlsafe_b64decode(payload_b64)
-    return json.loads(payload_bytes)
+    payload: dict[str, Any] = json.loads(payload_bytes)
+    return payload
 
 
 def _extract_optional_claim(token: str | None, *claim_names: str) -> str | None:
@@ -94,7 +95,7 @@ def extract_account_id(token: str) -> str:
     payload = _decode_jwt_payload(token)
     auth_claim = payload.get(JWT_CLAIM_PATH, {})
     account_id = auth_claim.get("chatgpt_account_id")
-    if not account_id:
+    if not isinstance(account_id, str) or not account_id:
         raise ValueError("No chatgpt_account_id found in JWT token")
     return account_id
 
@@ -205,7 +206,8 @@ async def _exchange_code(code: str, code_verifier: str) -> dict[str, Any]:
             if resp.status != 200:
                 body = await resp.text()
                 raise RuntimeError(f"Token exchange failed ({resp.status}): {body}")
-            return await resp.json()
+            token_response: dict[str, Any] = await resp.json()
+            return token_response
 
 
 async def _refresh_token(refresh_token: str) -> dict[str, Any]:
@@ -221,7 +223,8 @@ async def _refresh_token(refresh_token: str) -> dict[str, Any]:
             if resp.status != 200:
                 body = await resp.text()
                 raise RuntimeError(f"Token refresh failed ({resp.status}): {body}")
-            return await resp.json()
+            token_response: dict[str, Any] = await resp.json()
+            return token_response
 
 
 def _build_credentials(
@@ -256,12 +259,13 @@ def load_credentials(path: Path = CREDENTIALS_FILE) -> dict[str, Any] | None:
     """Load credentials from disk. Returns None if not found."""
     if not path.exists():
         return None
-    return json.loads(path.read_text())
+    credentials: dict[str, Any] = json.loads(path.read_text())
+    return credentials
 
 
 def is_expired(credentials: dict[str, Any], margin: float = 60.0) -> bool:
     """Check if the access token is expired (with a margin)."""
-    return time.time() >= credentials.get("expires_at", 0) - margin
+    return bool(time.time() >= credentials.get("expires_at", 0) - margin)
 
 
 async def login() -> dict[str, Any]:

@@ -5,7 +5,6 @@ import logging
 from typing import Any
 
 from aiohttp import web
-from curl_cffi.requests import AsyncSession
 
 from codex_proxy.auth import ensure_credentials
 from codex_proxy.config import CODEX_MODELS, RESPONSES_ENDPOINT
@@ -96,7 +95,7 @@ async def handle_chat_completions(request: web.Request) -> web.StreamResponse | 
     )
     log.debug("Upstream request body: %s", json.dumps(responses_body)[:_REQUEST_BODY_LOG_LIMIT])
 
-    session: AsyncSession = request.app["upstream_session"]
+    session = request.app["upstream_session"]
     for attempt in range(1, _MAX_UPSTREAM_ATTEMPTS + 1):
         sent_to_client = bool(response is not None and response.prepared)
         try:
@@ -308,7 +307,7 @@ async def handle_messages(request: web.Request) -> web.StreamResponse | web.Resp
 
     headers = _build_upstream_headers(credentials, accept="text/event-stream")
 
-    session: AsyncSession = request.app["upstream_session"]
+    session = request.app["upstream_session"]
     response = _make_stream_response() if client_stream else None
     for attempt in range(1, _MAX_UPSTREAM_ATTEMPTS + 1):
         sent_to_client = bool(response is not None and response.prepared)
@@ -476,7 +475,7 @@ async def handle_responses(request: web.Request) -> web.StreamResponse | web.Res
     )
     log.debug("Upstream /responses request body: %s", json.dumps(body)[:_REQUEST_BODY_LOG_LIMIT])
 
-    session: AsyncSession = request.app["upstream_session"]
+    session = request.app["upstream_session"]
     response = _make_stream_response() if client_stream else None
     for attempt in range(1, _MAX_UPSTREAM_ATTEMPTS + 1):
         sent_to_client = bool(response is not None and response.prepared)

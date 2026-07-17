@@ -4,6 +4,7 @@ import logging
 import os
 
 from aiohttp import web
+from aiohttp.typedefs import Handler
 
 log = logging.getLogger(__name__)
 
@@ -13,7 +14,7 @@ _PUBLIC_PATHS = {"/health"}
 
 
 @web.middleware
-async def api_key_middleware(request: web.Request, handler):
+async def api_key_middleware(request: web.Request, handler: Handler) -> web.StreamResponse:
     """Reject requests without a valid API key (if CODEX_PROXY_API_KEY is set)."""
     if not _API_KEY or request.path in _PUBLIC_PATHS:
         return await handler(request)
