@@ -134,6 +134,55 @@ class TestChatToResponses:
         assert result["reasoning"] == {"effort": "medium"}
         assert result["text"] == {"verbosity": "medium"}
 
+    def test_response_format_json_schema_becomes_text_format(self) -> None:
+        request = {
+            "model": "gpt-5.1",
+            "messages": [{"role": "user", "content": "Hi"}],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "answer",
+                    "strict": True,
+                    "schema": {"type": "object", "properties": {"a": {"type": "string"}}},
+                },
+            },
+        }
+        result = chat_to_responses(request)
+        assert result["text"]["format"] == {
+            "type": "json_schema",
+            "name": "answer",
+            "strict": True,
+            "schema": {"type": "object", "properties": {"a": {"type": "string"}}},
+        }
+
+    def test_response_format_json_object_becomes_text_format(self) -> None:
+        request = {
+            "model": "gpt-5.1",
+            "messages": [{"role": "user", "content": "Hi"}],
+            "response_format": {"type": "json_object"},
+        }
+        result = chat_to_responses(request)
+        assert result["text"]["format"] == {"type": "json_object"}
+
+    def test_response_format_merges_with_verbosity(self) -> None:
+        request = {
+            "model": "gpt-5.1",
+            "messages": [{"role": "user", "content": "Hi"}],
+            "verbosity": "low",
+            "response_format": {"type": "json_object"},
+        }
+        result = chat_to_responses(request)
+        assert result["text"] == {"verbosity": "low", "format": {"type": "json_object"}}
+
+    def test_response_format_text_type_is_ignored(self) -> None:
+        request = {
+            "model": "gpt-5.1",
+            "messages": [{"role": "user", "content": "Hi"}],
+            "response_format": {"type": "text"},
+        }
+        result = chat_to_responses(request)
+        assert "text" not in result
+
     def test_multiple_system_messages_concatenated(self) -> None:
         request = {
             "model": "gpt-5.1",

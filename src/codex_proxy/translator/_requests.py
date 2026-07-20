@@ -28,7 +28,6 @@ _UNSUPPORTED_PARAMS: Final = {
     "max_tokens",
     "max_completion_tokens",
     "stop",
-    "response_format",
     "logprobs",
     "top_logprobs",
     "seed",
@@ -127,9 +126,16 @@ def chat_to_responses(request: dict[str, Any]) -> dict[str, Any]:
     if isinstance(reasoning_effort, str) and reasoning_effort:
         body["reasoning"] = {"effort": reasoning_effort}
 
+    # The Responses API groups verbosity and structured-output schema under `text`.
+    text_options: dict[str, Any] = {}
     verbosity = request.get("verbosity")
     if isinstance(verbosity, str) and verbosity:
-        body["text"] = {"verbosity": verbosity}
+        text_options["verbosity"] = verbosity
+    response_format = _convert_response_format(request.get("response_format"))
+    if response_format is not None:
+        text_options["format"] = response_format
+    if text_options:
+        body["text"] = text_options
 
     if request.get("tools"):
         body["tools"] = _convert_tools(request["tools"])
@@ -295,6 +301,36 @@ def _convert_anthropic_thinking(thinking: Any) -> dict[str, str] | None:
             return None
 
     return {"effort": "medium"}
+
+
+def _convert_response_format(response_format: Any) -> dict[str, Any] | None:
+    """Translate a Chat Completions ``response_format`` into a Responses ``text.format``.
+
+    Upstream rejects the raw ``response_format`` field but accepts the equivalent
+    ``text.format`` block, so we flatten the nested Chat Completions shape into it.
+    Returns None for the default ``{"type": "text"}`` or anything unrecognized.
+    """
+    if not isinstance(response_format, dict):
+        return None
+
+    format_type = response_format.get("type")
+    if format_type == "json_object":
+        return {"type": "json_object"}
+    if format_type == "json_schema":
+        schema = response_format.get("json_schema")
+        if not isinstance(schema, dict):
+            return None
+        result: dict[str, Any] = {"type": "json_schema", "name": schema.get("name", "response")}
+        if "schema" in schema:
+            result["schema"] = schema["schema"]
+        if "strict" in schema:
+            result["strict"] = schema["strict"]
+        description = schema.get("description")
+        if description:
+            result["description"] = description
+        return result
+
+    return None
 
 
 def _convert_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
