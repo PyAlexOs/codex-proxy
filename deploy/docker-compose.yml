@@ -3,6 +3,11 @@
 #
 # Log in ON THE HOST first (`uv run codex-proxy login`) so ~/.codex-proxy exists;
 # it is mounted into the container and reused, and token auto-refresh writes back.
+#
+# Container env (CODEX_PROXY_API_KEY, HTTPS_PROXY) is loaded from the repo-root
+# .env automatically (see env_file below). Host-side values used for compose
+# interpolation — PORT and CODEX_PROXY_HOME — are NOT read from that file; set
+# them in the shell or pass `--env-file .env` if you need to override them.
 
 services:
   codex-proxy:
@@ -12,11 +17,11 @@ services:
     image: codex-proxy
     ports:
       - "${PORT:-8787}:8787"
-    environment:
-      # Set to require an API key from downstream clients (empty = no auth).
-      CODEX_PROXY_API_KEY: "${CODEX_PROXY_API_KEY:-}"
-      # Upstream proxy for restricted regions (used for auth + API + usage).
-      HTTPS_PROXY: "${HTTPS_PROXY:-}"
+    env_file:
+      # Repo-root .env -> container environment. required:false so `up` still
+      # works when .env is absent (e.g. a fresh clone).
+      - path: ../.env
+        required: false
     volumes:
       # Host OAuth credentials, mounted read-write so refresh can persist.
       # The container runs as uid 1000; the host files must be writable by it.
