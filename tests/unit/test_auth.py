@@ -222,7 +222,9 @@ class _FakeAiohttpSession:
     async def __aexit__(self, *exc: object) -> bool:
         return False
 
-    def post(self, url: str, data: dict | None = None, proxy: str | None = None):
+    def post(
+        self, url: str, data: dict | None = None, proxy: str | None = None, json: dict | None = None
+    ):
         return self._response
 
 
@@ -245,3 +247,122 @@ def test_refresh_token_returns_tokens(monkeypatch) -> None:
     monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: _FakeAiohttpSession(response))
     result = asyncio.run(auth._refresh_token("refresh"))
     assert result == {"access_token": "new"}
+
+
+@pytest.mark.parametrize("code_key", ["user_code", "usercode"])
+def test_device_login_polls_then_saves_credentials(monkeypatch, capsys, code_key) -> None:
+    responses = iter(
+        [
+            _FakeAiohttpResponse(
+                200, {"device_auth_id": "device-123", code_key: "ABCD-EFGH", "interval": "3"}
+            ),
+            _FakeAiohttpResponse(403, {}),
+            _FakeAiohttpResponse(404, {}),
+            _FakeAiohttpResponse(
+                200, {"authorization_code": "device-code", "code_verifier": "device-verifier"}
+            ),
+        ]
+    )
+    requests = []
+    sleeps = []
+    saved = []
+
+    class DeviceSession(_FakeAiohttpSession):
+        def post(self, url, data=None, proxy=None, json=None):
+            requests.append((url, json, proxy))
+            return next(responses)
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    async def fake_exchange(code, verifier, redirect_uri):
+        assert (code, verifier, redirect_uri) == (
+            "device-code",
+            "device-verifier",
+            auth.DEVICE_REDIRECT_URI,
+        )
+        return {"access_token": _jwt_with_account_id("acct-device"), "refresh_token": "r"}
+
+    monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: DeviceSession(None))
+    monkeypatch.setattr(auth, "_get_proxy", lambda: "http://proxy.example")
+    monkeypatch.setattr(auth.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(auth, "_exchange_code", fake_exchange)
+    monkeypatch.setattr(auth, "save_credentials", saved.append)
+    credentials = asyncio.run(auth.login_with_device_code())
+    assert saved == [credentials]
+    assert credentials["account_id"] == "acct-device"
+    assert sleeps == [3, 3]
+    assert requests[0] == (
+        auth.DEVICE_CODE_URL,
+        {"client_id": auth.CLIENT_ID},
+        "http://proxy.example",
+    )
+    assert (
+        requests[1:]
+        == [
+            (
+                auth.DEVICE_TOKEN_URL,
+                {"device_auth_id": "device-123", "user_code": "ABCD-EFGH"},
+                "http://proxy.example",
+            )
+        ]
+        * 3
+    )
+    output = capsys.readouterr().out
+    assert auth.DEVICE_VERIFICATION_URL in output
+    assert "ABCD-EFGH" in output
+
+
+@pytest.mark.parametrize("status", [400, 404, 500])
+def test_device_login_rejects_request_errors(monkeypatch, status) -> None:
+    response = _FakeAiohttpResponse(status, {})
+    monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: _FakeAiohttpSession(response))
+    with pytest.raises(RuntimeError, match="not enabled|Device code request failed"):
+        asyncio.run(auth.login_with_device_code())
+
+
+def test_exchange_device_code_uses_device_redirect(monkeypatch) -> None:
+    requests = []
+
+    class RecordingSession(_FakeAiohttpSession):
+        def post(self, url, data=None, proxy=None, json=None):
+            requests.append(data)
+            return self._response
+
+    response = _FakeAiohttpResponse(200, {"access_token": "tok"})
+    monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: RecordingSession(response))
+    asyncio.run(auth._exchange_code("code", "verifier", auth.DEVICE_REDIRECT_URI))
+    assert requests[0]["redirect_uri"] == auth.DEVICE_REDIRECT_URI
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ({"device_auth_id": "d"}, "missing user_code"),
+        ({"user_code": "ABCD-EFGH"}, "missing device_auth_id"),
+    ],
+)
+def test_device_login_rejects_missing_fields(monkeypatch, payload, message) -> None:
+    response = _FakeAiohttpResponse(200, payload)
+    monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: _FakeAiohttpSession(response))
+    with pytest.raises(RuntimeError, match=message):
+        asyncio.run(auth.login_with_device_code())
+
+
+@pytest.mark.parametrize(("poll_status", "timeout"), [(400, 900), (403, 0)])
+def test_device_login_stops_on_poll_error_or_timeout(monkeypatch, poll_status, timeout) -> None:
+    responses = iter(
+        [
+            _FakeAiohttpResponse(200, {"device_auth_id": "d", "user_code": "ABCD-EFGH"}),
+            _FakeAiohttpResponse(poll_status, {}),
+        ]
+    )
+
+    class DeviceSession(_FakeAiohttpSession):
+        def post(self, url, data=None, proxy=None, json=None):
+            return next(responses)
+
+    monkeypatch.setattr(auth.aiohttp, "ClientSession", lambda: DeviceSession(None))
+    monkeypatch.setattr(auth, "_DEVICE_LOGIN_TIMEOUT", timeout)
+    with pytest.raises(TimeoutError if timeout == 0 else RuntimeError):
+        asyncio.run(auth.login_with_device_code())

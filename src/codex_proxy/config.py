@@ -7,6 +7,10 @@ from typing import Any, Final
 CLIENT_ID: Final = "app_EMoamEEZ73f0CkXaXp7hrann"
 AUTHORIZE_URL: Final = "https://auth.openai.com/oauth/authorize"
 TOKEN_URL: Final = "https://auth.openai.com/oauth/token"
+DEVICE_CODE_URL: Final = "https://auth.openai.com/api/accounts/deviceauth/usercode"
+DEVICE_TOKEN_URL: Final = "https://auth.openai.com/api/accounts/deviceauth/token"
+DEVICE_VERIFICATION_URL: Final = "https://auth.openai.com/codex/device"
+DEVICE_REDIRECT_URI: Final = "https://auth.openai.com/deviceauth/callback"
 CALLBACK_PORT: Final = 1455
 REDIRECT_URI: Final = "http://localhost:1455/auth/callback"
 SCOPE: Final = "openid profile email offline_access"

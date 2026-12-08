@@ -21,6 +21,9 @@ uv sync
 # Login (opens browser for ChatGPT OAuth)
 uv run codex-proxy login
 
+# Login from a headless machine (prints a link and one-time code)
+uv run codex-proxy login --with-device-code
+
 # Start proxy
 uv run codex-proxy serve                # default: 0.0.0.0:8787
 uv run codex-proxy serve -p 9000        # custom port
@@ -60,7 +63,7 @@ docker run --rm -p 8787:8787 -v ~/.codex-proxy:/home/appuser/.codex-proxy codex-
 
 Notes:
 
-- **Login stays on the host.** OAuth PKCE opens a browser and needs the `localhost:1455` callback, which a headless container cannot do. The container reuses the host's `~/.codex-proxy` tokens (mounted read-write, so auto-refresh persists).
+- **Login options.** Browser login runs on the host and needs the `localhost:1455` callback. For headless login, use `codex-proxy login --with-device-code` and open the printed link on another device. The container reuses the host's `~/.codex-proxy` tokens (mounted read-write, so auto-refresh persists).
 - **File ownership.** The container runs as uid 1000; `~/.codex-proxy` must be writable by it (true when your host user is uid 1000, the common default). Override the source with `CODEX_PROXY_HOME=/path`.
 - **Env knobs:** `PORT` (host port, default 8787), `CODEX_PROXY_API_KEY` (require client auth), `HTTPS_PROXY` (upstream proxy).
 
@@ -85,6 +88,8 @@ The systemd unit sets this to `codex-proxy` by default.
 Upstream authentication is handled automatically via ChatGPT OAuth tokens stored in `~/.codex-proxy/credentials.json`. When you save multiple logins, snapshots are also kept under `~/.codex-proxy/accounts/`, and `codex-proxy switch <label|email|account_id>` updates the active `credentials.json`.
 
 Run `codex-proxy login` to add the current account, `codex-proxy accounts` to list all saved accounts with usage and account ids, `codex-proxy switch <account-id>` to change the active account, and `codex-proxy accounts --remove <account-id>` to delete one saved account.
+
+For login without a local browser or callback port, run `uv run codex-proxy login --with-device-code`. Open the printed link, sign in, and enter the one-time code. The command waits up to 15 minutes, then saves and activates the account after approval. Device code login must be enabled in ChatGPT settings.
 
 ## Network Access
 

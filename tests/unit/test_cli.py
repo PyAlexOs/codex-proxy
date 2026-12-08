@@ -103,6 +103,34 @@ def test_serve_starts_server(monkeypatch) -> None:
     assert calls == [("0.0.0.0", 1234)]
 
 
+def test_login_with_device_code_saves_and_activates_account(monkeypatch) -> None:
+    async def fake_device_login():
+        return {"account_id": "acct-device", "label": "device@example.com"}
+
+    saved = []
+
+    def fake_upsert(credentials, activate):
+        saved.append((credentials, activate))
+        return {"label": credentials["label"]}
+
+    monkeypatch.setattr("codex_proxy.auth.login_with_device_code", fake_device_login)
+    monkeypatch.setattr("codex_proxy.cli.login.upsert_account", fake_upsert)
+    result = runner.invoke(cli.app, ["login", "--with-device-code"])
+    assert result.exit_code == 0
+    assert "Saved account: device@example.com" in result.output
+    assert saved == [({"account_id": "acct-device", "label": "device@example.com"}, True)]
+
+
+def test_device_login_timeout_shows_clean_error(monkeypatch) -> None:
+    async def fake_device_login():
+        raise TimeoutError
+
+    monkeypatch.setattr("codex_proxy.auth.login_with_device_code", fake_device_login)
+    result = runner.invoke(cli.app, ["login", "--with-device-code"])
+    assert result.exit_code == 1
+    assert "Login timed out" in result.output
+
+
 _REGISTRY = {"active_account_id": "acct-1"}
 _RECORD = {"account_id": "acct-1", "label": "me", "email": "me@example.com"}
 _USAGE = {
