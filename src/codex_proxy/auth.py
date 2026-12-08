@@ -1,5 +1,6 @@
 """OAuth PKCE authentication for OpenAI Codex (via ChatGPT)."""
 
+import asyncio
 import base64
 import errno
 import hashlib
@@ -22,6 +23,10 @@ from codex_proxy.config import (
     CALLBACK_PORT,
     CLIENT_ID,
     CREDENTIALS_FILE,
+    DEVICE_CODE_URL,
+    DEVICE_REDIRECT_URI,
+    DEVICE_TOKEN_URL,
+    DEVICE_VERIFICATION_URL,
     JWT_CLAIM_PATH,
     REDIRECT_URI,
     SCOPE,
@@ -33,6 +38,9 @@ log = logging.getLogger(__name__)
 # PKCE code_verifier: request 64 random bytes, cap length at the RFC 7636 maximum.
 _PKCE_VERIFIER_BYTES: Final = 64
 _PKCE_VERIFIER_MAX_LENGTH: Final = 128
+_DEVICE_LOGIN_TIMEOUT: Final = 15 * 60
+_DEVICE_POLL_INTERVAL: Final = 5
+_DEVICE_MIN_POLL_INTERVAL: Final = 1
 
 
 def _get_proxy() -> str | None:
@@ -190,14 +198,16 @@ def _wait_for_callback(server: HTTPServer, timeout: float = 120.0) -> str:
         server.server_close()
 
 
-async def _exchange_code(code: str, code_verifier: str) -> dict[str, Any]:
+async def _exchange_code(
+    code: str, code_verifier: str, redirect_uri: str = REDIRECT_URI
+) -> dict[str, Any]:
     """Exchange authorization code for tokens."""
     data = {
         "grant_type": "authorization_code",
         "client_id": CLIENT_ID,
         "code": code,
         "code_verifier": code_verifier,
-        "redirect_uri": REDIRECT_URI,
+        "redirect_uri": redirect_uri,
     }
     proxy = _get_proxy()
     async with aiohttp.ClientSession() as session:
@@ -297,6 +307,66 @@ async def login() -> dict[str, Any]:
     credentials = _build_credentials(token_response)
     save_credentials(credentials)
 
+    print(f"Login successful! Account ID: {credentials['account_id']}")
+    return credentials
+
+
+async def login_with_device_code() -> dict[str, Any]:
+    """Show a device code and wait for authorization without a localhost callback."""
+    proxy = _get_proxy()
+    async with aiohttp.ClientSession() as session:
+        async with session.post(
+            DEVICE_CODE_URL, json={"client_id": CLIENT_ID}, proxy=proxy
+        ) as resp:
+            if resp.status == 404:
+                raise RuntimeError(
+                    "Device code login is not enabled. Enable it in ChatGPT settings "
+                    "or use 'codex-proxy login'."
+                )
+            if resp.status != 200:
+                raise RuntimeError(f"Device code request failed ({resp.status})")
+            device = await resp.json()
+
+        user_code = device.get("user_code") or device.get("usercode")
+        device_auth_id = device.get("device_auth_id")
+        if not isinstance(user_code, str) or not user_code:
+            raise RuntimeError("Device code response is missing user_code")
+        if not isinstance(device_auth_id, str) or not device_auth_id:
+            raise RuntimeError("Device code response is missing device_auth_id")
+        interval = max(
+            _DEVICE_MIN_POLL_INTERVAL, int(device.get("interval", _DEVICE_POLL_INTERVAL))
+        )
+        print(
+            f"Open this link in your browser and sign in:\n  {DEVICE_VERIFICATION_URL}\n"
+            f"Enter this one-time code:\n  {user_code}\n"
+            "Waiting for authorization (expires in 15 minutes)...",
+            flush=True,
+        )
+        deadline = time.monotonic() + _DEVICE_LOGIN_TIMEOUT
+        async with asyncio.timeout(_DEVICE_LOGIN_TIMEOUT):
+            while True:
+                async with session.post(
+                    DEVICE_TOKEN_URL,
+                    json={"device_auth_id": device_auth_id, "user_code": user_code},
+                    proxy=proxy,
+                ) as resp:
+                    if resp.status == 200:
+                        authorization = await resp.json()
+                        break
+                    if resp.status not in (403, 404):
+                        raise RuntimeError(f"Device code authorization failed ({resp.status})")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Device code login timed out. Run the login command again.")
+                await asyncio.sleep(min(interval, remaining))
+
+    token_response = await _exchange_code(
+        authorization["authorization_code"],
+        authorization["code_verifier"],
+        redirect_uri=DEVICE_REDIRECT_URI,
+    )
+    credentials = _build_credentials(token_response)
+    save_credentials(credentials)
     print(f"Login successful! Account ID: {credentials['account_id']}")
     return credentials
 
